@@ -1,0 +1,33 @@
+name: Build
+
+# Public repo (Halo's call, 2026-12-30): Actions minutes are free, so
+# every push to main builds. Windows first; macOS later.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore HeliumTranscribe.sln
+      - name: Build
+        run: dotnet build HeliumTranscribe.sln -c Release --no-restore
+      - name: Test Core
+        run: dotnet test tests/HeliumTranscribe.Core.Tests -c Release --no-build
+      - name: Publish app (single folder, win-x64)
+        run: >
+          dotnet publish src/HeliumTranscribe.App -c Release -r win-x64
+          --self-contained false -o publish
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeliumTranscribe-Alpha1-win-x64
+          path: publish
+          retention-days: 14
