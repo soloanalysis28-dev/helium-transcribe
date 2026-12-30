@@ -1,0 +1,7 @@
+Helium Transcribe
+Copyright (c) 2026 Helium Systems. All rights reserved.
+
+Proprietary software. No part of this software may be copied, modified,
+distributed, or used except under a licence granted by Helium Systems.
+
+(Halo: confirm this wording before the first public release.)
