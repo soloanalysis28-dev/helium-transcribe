@@ -660,32 +660,28 @@ public partial class MainWindow : Window
         if (page == "Library") RefreshLibrary();
         if (page == "Edit") RefreshEdit();
         SetActiveNav(page);
-        // True crossfade: outgoing fades/slides away while incoming
-        // rises in from the direction of travel (Alpha 7).
-        incoming.Visibility = Visibility.Visible;
-        Motion.FadeSlideIn(incoming, dx: 16 * direction, dy: 8, duration: Motion.Slow);
-        if (Motion.Enabled)
+        // Sequential transition (Alpha 8 ghost fix): the old page
+        // fades out ALONE and is fully Collapsed before the new page
+        // appears. Alpha 7 crossfaded both pages in the same cell —
+        // two texts visible at once, the lagging ghost Halo filmed.
+        var gen = ++_pageAnimGen;
+        void ShowIncoming()
         {
-            var leave = new TranslateTransform(0, 0);
-            outgoing.RenderTransform = leave;
-            leave.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(0, -12 * direction, TimeSpan.FromMilliseconds(200))
-                { EasingFunction = Motion.EaseInOut, FillBehavior = FillBehavior.Stop });
-            Motion.FadeOut(outgoing, TimeSpan.FromMilliseconds(200), () =>
-            {
-                if (_currentPage != page || PageElement(_currentPage) != outgoing)
-                {
-                    outgoing.Visibility = Visibility.Collapsed;
-                    outgoing.Opacity = 1;
-                }
-            });
-        }
-        else
-        {
+            if (gen != _pageAnimGen) return;
+            outgoing.BeginAnimation(OpacityProperty, null);
             outgoing.Visibility = Visibility.Collapsed;
+            outgoing.Opacity = 1;
+            outgoing.RenderTransform = null;
+            incoming.Visibility = Visibility.Visible;
+            Motion.FadeSlideIn(incoming, dx: 12 * direction, dy: 6,
+                duration: Motion.Standard);
         }
+        if (Motion.Enabled)
+            Motion.FadeOut(outgoing, TimeSpan.FromMilliseconds(110), ShowIncoming);
+        else ShowIncoming();
     }
 
+    private int _pageAnimGen;
     private void SetActiveNav(string page)
     {
         var buttons = new[]
@@ -708,75 +704,44 @@ public partial class MainWindow : Window
     // ===== Muse-style rail (Alpha 7): slim icons, sliding tooltips,
     // expand/collapse 64 -> 220 with staggered labels, hover pill. =====
 
-    private void OnRailToggle(object sender, RoutedEventArgs e)
-    {
-        _settings.RailExpanded = !_settings.RailExpanded;
-        _settingsStore.Save(_settings);
-        ApplyRail(_settings.RailExpanded, animate: true);
-    }
-
+    /// <summary>Rail stays slim 64px (Alpha 8, Halo: sidebar size
+    /// "was ok as was undocked just add animations not make it
+    /// ugly"). No expand-to-220; tooltips + quirky icon motion only.
+    /// Saved RailExpanded from Alpha 7 is ignored.</summary>
     private void ApplyRail(bool expanded, bool animate)
     {
-        var labels = new[] { NavTranscribeLabel, NavEditLabel, NavLibraryLabel, NavNamesLabel, NavSettingsLabel };
-        var target = expanded ? 220.0 : 64.0;
-        Motion.Rotate(RailChevronRotate, expanded ? 180 : 0);
-        // Tooltips only earn their keep on the slim rail.
-        foreach (var b in new[] { NavTranscribe, NavEdit, NavLibrary, NavNames, NavSettings, RailToggleButton, ThemeToggleButton })
-            ToolTipService.SetIsEnabled(b, !expanded);
-        if (!animate || !Motion.Enabled)
+        RailBorder.BeginAnimation(WidthProperty, null);
+        RailBorder.Width = 64;
+        foreach (var label in new[]
+            { NavTranscribeLabel, NavEditLabel, NavLibraryLabel, NavNamesLabel, NavSettingsLabel })
         {
-            RailBorder.BeginAnimation(WidthProperty, null);
-            RailBorder.Width = target;
-            foreach (var label in labels)
-            {
-                label.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-                label.Opacity = expanded ? 1 : 0;
-            }
-            RailWordmark.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-            RailWordmark.Opacity = expanded ? 1 : 0;
-            return;
+            label.BeginAnimation(OpacityProperty, null);
+            label.Visibility = Visibility.Collapsed;
+            label.Opacity = 0;
         }
-        var width = new DoubleAnimation(RailBorder.ActualWidth, target, Motion.Slow)
-        {
-            EasingFunction = Motion.EaseInOut,
-        };
-        width.Completed += (_, _) => RailBorder.Width = target;
-        RailBorder.BeginAnimation(WidthProperty, width);
-        if (expanded)
-        {
-            RailWordmark.Visibility = Visibility.Visible;
-            Motion.FadeSlideIn(RailWordmark, dx: -8, dy: 0, duration: Motion.Standard,
-                begin: TimeSpan.FromMilliseconds(80));
-            for (var i = 0; i < labels.Length; i++)
-            {
-                labels[i].Visibility = Visibility.Visible;
-                Motion.FadeSlideIn(labels[i], dx: -10, dy: 0, duration: Motion.Standard,
-                    begin: TimeSpan.FromMilliseconds(60 + 40 * i));
-            }
-        }
-        else
-        {
-            Motion.FadeOut(RailWordmark, Motion.Fast,
-                () => RailWordmark.Visibility = Visibility.Collapsed);
-            foreach (var label in labels)
-                Motion.FadeOut(label, Motion.Fast,
-                    () => label.Visibility = Visibility.Collapsed);
-        }
-    }
-
-    private void OnNavHover(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        var index = Array.IndexOf(PageOrder, (string)((FrameworkElement)sender).Tag);
-        if (index < 0) return;
-        Motion.GlideY(NavHoverMove, index * 60, Motion.Standard);
-        Motion.FadeTo(NavHoverPill, 1, Motion.Fast);
-        if (NavIcon((Button)sender) is { } icon) Motion.Wiggle(icon);
+        RailWordmark.BeginAnimation(OpacityProperty, null);
+        RailWordmark.Visibility = Visibility.Collapsed;
+        RailWordmark.Opacity = 0;
+        foreach (var b in new[] { NavTranscribe, NavEdit, NavLibrary, NavNames, NavSettings, ThemeToggleButton })
+            ToolTipService.SetIsEnabled(b, true);
     }
 
     private static TextBlock? NavIcon(Button nav) =>
         nav.Content is Grid grid
             ? grid.Children.OfType<TextBlock>().FirstOrDefault()
             : null;
+
+    private void OnNavHover(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        var index = Array.IndexOf(PageOrder, (string)((FrameworkElement)sender).Tag);
+        if (index < 0) return;
+        // Snap to the hovered item: a gliding hover pill trails a
+        // ghost across the rail (Halo video). Selection pill glides.
+        NavHoverMove.BeginAnimation(TranslateTransform.YProperty, null);
+        NavHoverMove.Y = index * 60;
+        Motion.FadeTo(NavHoverPill, 1, Motion.Fast);
+        if (NavIcon((Button)sender) is { } icon) Motion.Wiggle(icon);
+    }
 
     private void OnNavHoverLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
         Motion.FadeTo(NavHoverPill, 0, Motion.Standard);

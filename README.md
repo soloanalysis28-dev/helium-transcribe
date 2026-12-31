@@ -26,6 +26,10 @@ shipped when it earns it.
   on hover / overshoot pop on select, theme sun-moon spin-flip,
   logo balloon bob on hover, model artwork life (shoe tilt,
   scales sway, globe turn) — hover/select only, no loops.
+  Ghost-artifact fix: page transitions are sequential (old page
+  fully hidden before new appears, no overlapping double-text),
+  hover pill snaps instead of trailing. Sidebar back to original
+  slim 64px rail — expand-to-220 removed, animations only.
 - **Alpha 7** — **Manus trio complete + console motion.** Balanced
   (scales) and World (earth globe with continents) are Manus artwork
   used exactly as-is beside Halo's winged shoe. One motion system

@@ -68,14 +68,6 @@
                                Opacity="0" Visibility="Collapsed"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="12,0,12,16">
-                    <Button x:Name="RailToggleButton" Style="{DynamicResource IconButton}"
-                            HorizontalAlignment="Center" Margin="0,0,0,12" Click="OnRailToggle"
-                            ToolTip="Expand / collapse sidebar" ToolTipService.Placement="Right"
-                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250">
-                        <TextBlock x:Name="RailChevron" Text="»" RenderTransformOrigin="0.5,0.5">
-                            <TextBlock.RenderTransform><RotateTransform x:Name="RailChevronRotate"/></TextBlock.RenderTransform>
-                        </TextBlock>
-                    </Button>
                     <Button x:Name="ThemeToggleButton" Content="☾" Style="{DynamicResource IconButton}"
                             HorizontalAlignment="Center" Margin="0,0,0,12" Click="OnThemeToggle"
                             ToolTip="Switch dark / light theme" ToolTipService.Placement="Right"
