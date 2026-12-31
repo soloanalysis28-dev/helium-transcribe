@@ -21,7 +21,11 @@ shipped when it earns it.
   quiet check on startup (toggle in Settings), never interrupts a
   transcription, models/transcripts in LocalAppData are never touched,
   replaced files are backed up under `updates\backup-<version>`.
-  Engine version unchanged (4).
+  Engine version unchanged (4). Also in Alpha 5: **Logo D app icon**
+  (taskbar/Alt-Tab, multi-size .ico) and **exports** — Word (.docx),
+  PDF, Text, Markdown, Subtitles (.srt + WebVTT), JSON, Copy; document
+  formats carry title/date + timestamp headings, hand-rolled in Core
+  with zero dependencies (PDF: Helvetica/WinAnsi, Latin accents safe).
 - **Alpha 4** — **Fast engine: NVIDIA Parakeet TDT 0.6B v3 (int8) via
   sherpa-onnx.** Selectable in the model picker, persisted; ~466 MB
   checksum-verified download on first use (official sherpa-onnx release

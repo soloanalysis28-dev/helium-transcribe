@@ -1241,24 +1241,29 @@ public partial class MainWindow : Window
             EditPlayPauseButton.Content = _isPlaying ? "❚❚" : "▶";
     }
 
-    private void OnExportTxt(object sender, RoutedEventArgs e) => Export("txt", Exporters.ToTxt(_sections));
-    private void OnExportSrt(object sender, RoutedEventArgs e) => Export("srt", Exporters.ToSrt(_sections));
-
-    private void Export(string extension, string content)
+    private void OnExport(object sender, RoutedEventArgs e)
     {
         SavePendingEdits(); // export always carries the latest fix
-        content = extension == "srt" ? Exporters.ToSrt(_sections) : Exporters.ToTxt(_sections);
         if (_sections.Count == 0) { StatusLabel.Text = "Nothing to export yet."; return; }
-        var dialog = new SaveFileDialog
+        var ext = (string)((Button)sender).Tag;
+        var title = Path.GetFileNameWithoutExtension(_filePath ?? "transcript");
+        var (filter, bytes) = ext switch
         {
-            Filter = extension == "srt" ? "Subtitles|*.srt" : "Text|*.txt",
-            FileName = Path.GetFileNameWithoutExtension(_filePath ?? "transcript") + "." + extension
+            "docx" => ("Word document|*.docx", Exporters.ToDocx(_sections, title)),
+            "pdf" => ("PDF document|*.pdf", Exporters.ToPdf(_sections, title)),
+            "md" => ("Markdown|*.md", Utf8(Exporters.ToMarkdown(_sections, title))),
+            "srt" => ("Subtitles|*.srt", Utf8(Exporters.ToSrt(_sections))),
+            "vtt" => ("WebVTT subtitles|*.vtt", Utf8(Exporters.ToVtt(_sections))),
+            "json" => ("JSON|*.json", Utf8(Exporters.ToJson(_sections, title))),
+            _ => ("Text|*.txt", Utf8(Exporters.ToTxt(_sections))),
         };
+        var dialog = new SaveFileDialog { Filter = filter, FileName = title + "." + ext };
         if (dialog.ShowDialog() == true)
         {
-            File.WriteAllText(dialog.FileName, content);
+            File.WriteAllBytes(dialog.FileName, bytes);
             StatusLabel.Text = "Saved " + Path.GetFileName(dialog.FileName);
         }
+        static byte[] Utf8(string s) => System.Text.Encoding.UTF8.GetBytes(s);
     }
 
     private void OnCopy(object sender, RoutedEventArgs e)

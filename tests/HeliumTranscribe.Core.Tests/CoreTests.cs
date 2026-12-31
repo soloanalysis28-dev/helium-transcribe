@@ -575,4 +575,54 @@ public class ModelCatalogTests
         Assert.Equal("https://example/a5.sha256", latest.Sha256Url);
         Assert.Null(UpdateFeed.ParseLatest("[]"));
     }
+
+    private static List<TranscriptSection> SampleSections() => new()
+    {
+        new(0, TimeSpan.Zero, TimeSpan.FromSeconds(25),
+            "Operação Prato: os avistamentos em Colares, Pará — coração, avião, açúcar.", "Narrator"),
+        new(1, TimeSpan.FromSeconds(25), TimeSpan.FromSeconds(50), "Second section (with parens) & <tags>."),
+    };
+
+    [Fact]
+    public void Export_VttMdJson()
+    {
+        var vtt = Exporters.ToVtt(SampleSections());
+        Assert.StartsWith("WEBVTT", vtt);
+        Assert.Contains("00:00:00.000 --> 00:00:25.000", vtt);
+        var md = Exporters.ToMarkdown(SampleSections(), "Prato");
+        Assert.Contains("# Prato", md);
+        Assert.Contains("**[00:00]** Narrator:", md);
+        Assert.Contains("Operação", md);
+        var json = Exporters.ToJson(SampleSections(), "Prato");
+        Assert.Contains("\"startSeconds\": 0", json);
+        Assert.Contains("Colares", json);
+    }
+
+    [Fact]
+    public void Export_DocxIsRealOoxml()
+    {
+        var bytes = Exporters.ToDocx(SampleSections(), "Prato & <Co>");
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
+        Assert.NotNull(zip.GetEntry("[Content_Types].xml"));
+        var doc = zip.GetEntry("word/document.xml");
+        Assert.NotNull(doc);
+        using var reader = new StreamReader(doc!.Open());
+        var xml = reader.ReadToEnd();
+        Assert.Contains("Operação Prato", xml);
+        Assert.Contains("Prato &amp; &lt;Co&gt;", xml);
+        Assert.Contains("[00:25]", xml);
+    }
+
+    [Fact]
+    public void Export_PdfHeaderTextAndAccents()
+    {
+        var bytes = Exporters.ToPdf(SampleSections(), "Prato");
+        var text = System.Text.Encoding.Latin1.GetString(bytes);
+        Assert.StartsWith("%PDF-1.4", text);
+        Assert.Contains("%%EOF", text);
+        Assert.Contains("Opera", text);
+        Assert.Contains("\\(with parens\\)", text);
+        // Accents survive as Latin-1 bytes (ã = 0xE3), not dropped/broken.
+        Assert.Contains(bytes, b => b == 0xE3);
+    }
 }

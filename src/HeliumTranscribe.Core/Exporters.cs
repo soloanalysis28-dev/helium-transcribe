@@ -2,7 +2,7 @@ using System.Text;
 
 namespace HeliumTranscribe.Core;
 
-public static class Exporters
+public static partial class Exporters
 {
     public static string ToTxt(IReadOnlyList<TranscriptSection> sections, bool timestamps = true)
     {
