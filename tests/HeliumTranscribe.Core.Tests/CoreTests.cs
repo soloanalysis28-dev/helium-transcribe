@@ -197,12 +197,16 @@ public class RunnerTests : IDisposable
     private sealed class FakeEngine : ITranscriptionEngine
     {
         public int Calls;
+        public readonly List<string> Prompts = new();
         public string Name => "Fake";
         public Task<string> TranscribeSectionAsync(ReadOnlyMemory<float> samples, int sampleRate,
-            IReadOnlyList<string> names, CancellationToken ct)
+            string promptContext, CancellationToken ct)
         {
             Calls++;
-            return Task.FromResult($"section text {Calls}");
+            Prompts.Add(promptContext);
+            return Task.FromResult(Calls == 1
+                ? "Then Melchizedek met Abram near Salem and blessed him."
+                : $"section text {Calls}");
         }
     }
 
@@ -228,5 +232,107 @@ public class RunnerTests : IDisposable
         Assert.Equal(callsAfterFirst, engine.Calls);
         Assert.Equal(first.Count, second.Count);
         Assert.Equal(first[0].Text, second[0].Text);
+    }
+
+    [Fact]
+    public async Task Runner_SectionTwoPrompt_CarriesHarvestedNamesAndTail()
+    {
+        var samples = new float[16000 * 70];
+        for (var i = 0; i < samples.Length; i++)
+            samples[i] = (i / 16000) % 16 == 15 ? 0.0005f : 0.3f;
+        var audio = new DecodedAudio(samples, 16000, TimeSpan.FromSeconds(70));
+
+        var engine = new FakeEngine();
+        var sections = await new TranscriptionRunner(engine)
+            .RunAsync(audio, null, new[] { "Heiser" }, null, CancellationToken.None);
+        Assert.True(sections.Count >= 2);
+        Assert.True(engine.Prompts.Count >= 2);
+        // User dictionary name is there from the first section.
+        Assert.Contains("Heiser", engine.Prompts[0]);
+        // Section 2: harvested names from section 1 + its tail, so the
+        // model locks onto the spelling it already got right.
+        Assert.Contains("Melchizedek", engine.Prompts[1]);
+        Assert.Contains("Abram", engine.Prompts[1]);
+        Assert.Contains("blessed him", engine.Prompts[1]);
+    }
+}
+
+public class NameHarvesterTests
+{
+    [Fact]
+    public void HarvestsMidSentenceCapitals_NotSentenceStarts()
+    {
+        var h = new NameHarvester();
+        h.Harvest("Melchizedek appears from nowhere. Then Abram met Melchizedek near Salem. The king blessed Abram.");
+        var top = h.TopNames(12);
+        Assert.Contains("Melchizedek", top);
+        Assert.Contains("Abram", top);
+        Assert.Contains("Salem", top);
+        Assert.DoesNotContain("The", top);
+        Assert.DoesNotContain("Then", top);
+    }
+
+    [Fact]
+    public void HarvestsSequences_AndCountsRepeats()
+    {
+        var h = new NameHarvester();
+        h.Harvest("He met Sylvester Stallone in town. Later Sylvester Stallone called, and Stallone smiled.");
+        var top = h.TopNames(12);
+        Assert.Equal("Sylvester Stallone", top[0]); // seen twice, ranks first
+        Assert.Contains("Stallone", top);
+    }
+
+    [Fact]
+    public void SkipsStopwordsSingleLettersAndShouting()
+    {
+        var h = new NameHarvester();
+        h.Harvest("I told Him that NASA and X were mentioned by Heiser.");
+        var top = h.TopNames(12);
+        Assert.Contains("Heiser", top);
+        Assert.DoesNotContain("I", top);
+        Assert.DoesNotContain("NASA", top);
+        Assert.DoesNotContain("X", top);
+    }
+
+    [Fact]
+    public void TopNames_RespectsCap()
+    {
+        var h = new NameHarvester();
+        h.Harvest("He saw Abram, Isaac, Jacob, Moses, Aaron, David, Solomon, Elijah, Isaiah, Jeremiah, Ezekiel, Daniel, Samuel, Nathan and Gad.");
+        Assert.Equal(5, h.TopNames(5).Count);
+    }
+}
+
+public class PromptBuilderTests
+{
+    [Fact]
+    public void UserNamesFirst_HarvestedDeduped_TailAppended()
+    {
+        var prompt = PromptBuilder.Build(
+            new[] { "Heiser" },
+            new[] { "heiser", "Melchizedek" },
+            "Then Abram met Melchizedek near Salem and blessed him.");
+        Assert.StartsWith("Names: Heiser, Melchizedek.", prompt);
+        Assert.Contains("blessed him", prompt);
+    }
+
+    [Fact]
+    public void Tail_CutsAtWordBoundary_AndPromptCapped()
+    {
+        var longText = string.Join(' ', Enumerable.Repeat("word", 400));
+        var tail = PromptBuilder.TailOf(longText);
+        Assert.True(tail.Length <= PromptBuilder.TailChars);
+        Assert.StartsWith("word", tail);
+        var prompt = PromptBuilder.Build(
+            Enumerable.Range(0, 40).Select(i => "Name" + i).ToList(),
+            Array.Empty<string>(), longText);
+        Assert.True(prompt.Length <= PromptBuilder.MaxPromptChars);
+    }
+
+    [Fact]
+    public void EmptyInputs_EmptyPrompt()
+    {
+        Assert.Equal("", PromptBuilder.Build(
+            Array.Empty<string>(), Array.Empty<string>(), null));
     }
 }

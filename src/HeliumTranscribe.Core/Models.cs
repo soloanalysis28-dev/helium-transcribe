@@ -39,7 +39,9 @@ public sealed record TranscriptSection(
 
 public sealed record DecodedAudio(float[] Samples, int SampleRate, TimeSpan Duration);
 
-public sealed record TranscribeProgress(int SectionDone, int SectionTotal, TranscriptSection? Latest)
+public sealed record TranscribeProgress(
+    int SectionDone, int SectionTotal, TranscriptSection? Latest,
+    TimeSpan SectionElapsed = default, bool Retried = false, int PromptChars = 0)
 {
     public string Label => SectionTotal == 0
         ? "No speech found"
@@ -52,11 +54,14 @@ public interface IAudioDecoder
     Task<DecodedAudio> DecodeAsync(string path, CancellationToken ct);
 }
 
-/// <summary>One speech engine (Whisper now, Parakeet in Alpha 2).</summary>
+/// <summary>One speech engine (Whisper now, Parakeet in Alpha 2).
+/// promptContext carries user + auto-harvested names and the previous
+/// section's tail, built by <see cref="PromptBuilder"/>, so spelling and
+/// topic carry across section joins instead of being re-guessed.</summary>
 public interface ITranscriptionEngine
 {
     string Name { get; }
     Task<string> TranscribeSectionAsync(
         ReadOnlyMemory<float> samples, int sampleRate,
-        IReadOnlyList<string> names, CancellationToken ct);
+        string promptContext, CancellationToken ct);
 }

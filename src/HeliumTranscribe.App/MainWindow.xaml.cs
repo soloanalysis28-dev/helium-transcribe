@@ -240,7 +240,9 @@ public partial class MainWindow : Window
             var modelPath = _models.PathFor(model);
 
             StatusLabel.Text = "Reading the file…";
+            var decodeClock = Stopwatch.StartNew();
             var audio = await new AudioDecoder().DecodeAsync(_filePath, ct);
+            decodeClock.Stop();
             if (audio.Duration > TimeSpan.FromMinutes(30))
                 StatusLabel.Text = "Long file — sections will keep memory flat. Free limit is about 30 minutes per file in the release; Alpha 1 lets you test longer.";
 
@@ -260,8 +262,29 @@ public partial class MainWindow : Window
             ticker.Tick += (_, _) =>
                 ProgressLabel.Text = $"{lastLabel} · {FormatElapsed(clock.Elapsed)}";
             ticker.Start();
+            // Per-section timing diagnostics (2026-12-31 speed collapse):
+            // written to a log in app data so the next slow run shows
+            // exactly which sections ate the time, and whether any retried.
+            var timings = new List<string>
+            {
+                $"file={Path.GetFileName(_filePath)} duration={audio.Duration.TotalSeconds:0.#}s " +
+                $"decode={decodeClock.Elapsed.TotalSeconds:0.##}s engine={engine.Name} " +
+                $"processors={Environment.ProcessorCount} language={_settings.Language}",
+            };
+            var slowest = (Index: -1, Elapsed: TimeSpan.Zero);
             var progress = new Progress<TranscribeProgress>(p =>
             {
+                if (p.Latest is { } doneSection && p.SectionElapsed > TimeSpan.Zero)
+                {
+                    var audioSecs = (doneSection.End - doneSection.Start).TotalSeconds;
+                    timings.Add(
+                        $"section {doneSection.Index + 1}/{p.SectionTotal} audio={audioSecs:0.#}s " +
+                        $"took={p.SectionElapsed.TotalSeconds:0.##}s " +
+                        $"speed={(p.SectionElapsed.TotalSeconds > 0 ? audioSecs / p.SectionElapsed.TotalSeconds : 0):0.#}x " +
+                        $"prompt={p.PromptChars}chars retried={p.Retried}");
+                    if (p.SectionElapsed > slowest.Elapsed)
+                        slowest = (doneSection.Index + 1, p.SectionElapsed);
+                }
                 SetProgress(p.SectionTotal == 0 ? 0 : (double)p.SectionDone / p.SectionTotal);
                 lastLabel = p.Label;
                 ProgressLabel.Text = $"{p.Label} · {FormatElapsed(clock.Elapsed)}";
@@ -286,6 +309,9 @@ public partial class MainWindow : Window
             {
                 ticker.Stop();
                 clock.Stop();
+                timings.Add($"total transcribe={clock.Elapsed.TotalSeconds:0.##}s " +
+                            $"slowest=section {slowest.Index} {slowest.Elapsed.TotalSeconds:0.##}s");
+                WriteTimingLog(timings);
             }
             _sections.Clear();
             _sections.AddRange(sections.Where(s => s.Text.Length > 0));
@@ -294,7 +320,11 @@ public partial class MainWindow : Window
             StatusLabel.Text = sections.Count == 0
                 ? "No speech found in that file."
                 : $"Done in {FormatElapsed(clock.Elapsed)} — {sections.Count} section(s), " +
-                  $"{speed:0.#}× realtime. Export on the right.";
+                  $"{speed:0.#}× realtime" +
+                  (slowest.Index > 0
+                      ? $", slowest section {slowest.Index} ({FormatElapsed(slowest.Elapsed)})"
+                      : "") +
+                  ". Export on the right.";
             ProgressLabel.Text = sections.Count == 0
                 ? ""
                 : $"Done in {FormatElapsed(clock.Elapsed)} · {sections.Count} of {sections.Count} sections";
@@ -387,6 +417,22 @@ public partial class MainWindow : Window
         t.TotalMinutes >= 1
             ? $"{(int)t.TotalMinutes}m {t.Seconds:00}s"
             : $"{t.TotalSeconds:0}s";
+
+    /// <summary>Appends one job's per-section timings to
+    /// %LOCALAPPDATA%\HeliumTranscribe\logs\timing.log. Never throws —
+    /// diagnostics must not break transcription.</summary>
+    private static void WriteTimingLog(List<string> lines)
+    {
+        try
+        {
+            var dir = Path.Combine(App.DataDir, "logs");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "timing.log"),
+                $"--- {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} ---{Environment.NewLine}" +
+                string.Join(Environment.NewLine, lines) + Environment.NewLine);
+        }
+        catch { /* diagnostics only */ }
+    }
 
     private void OnExportTxt(object sender, RoutedEventArgs e) => Export("txt", Exporters.ToTxt(_sections));
     private void OnExportSrt(object sender, RoutedEventArgs e) => Export("srt", Exporters.ToSrt(_sections));
