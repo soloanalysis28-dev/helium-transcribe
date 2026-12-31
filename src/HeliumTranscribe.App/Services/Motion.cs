@@ -35,6 +35,17 @@ public static class Motion
             FillBehavior = FillBehavior.Stop,
         };
 
+    private static AnimationTimeline Delayed(double from, double to, TimeSpan duration, TimeSpan begin)
+    {
+        if (begin <= TimeSpan.Zero) return Anim(from, to, duration);
+        var frames = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        frames.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(begin)));
+        frames.KeyFrames.Add(new EasingDoubleKeyFrame(to,
+            KeyTime.FromTimeSpan(begin + duration)) { EasingFunction = EaseOut });
+        return frames;
+    }
+
     /// <summary>Fade + rise/slide in. Final state is set first, so a
     /// reduced-motion user (or an interrupted animation) never sees a
     /// half-transparent element stuck on screen.</summary>
@@ -46,9 +57,13 @@ public static class Motion
         var move = new TranslateTransform(0, 0);
         element.RenderTransform = move;
         if (!Enabled) return;
-        element.BeginAnimation(UIElement.OpacityProperty, Anim(0, 1, d, begin: begin));
-        if (dx != 0) move.BeginAnimation(TranslateTransform.XProperty, Anim(dx, 0, d, begin: begin));
-        if (dy != 0) move.BeginAnimation(TranslateTransform.YProperty, Anim(dy, 0, d, begin: begin));
+        // Stagger delay must hold the start state: a plain BeginTime
+        // animation shows the base value (visible) until it starts,
+        // then snaps to 0 — the Alpha 7 export-button flash. Keyframes
+        // pin 0/dx/dy from t=0 until the delay elapses.
+        element.BeginAnimation(UIElement.OpacityProperty, Delayed(0, 1, d, begin));
+        if (dx != 0) move.BeginAnimation(TranslateTransform.XProperty, Delayed(dx, 0, d, begin));
+        if (dy != 0) move.BeginAnimation(TranslateTransform.YProperty, Delayed(dy, 0, d, begin));
     }
 
     public static void FadeOut(FrameworkElement element, TimeSpan? duration = null,
@@ -56,7 +71,12 @@ public static class Motion
     {
         var d = duration ?? Fast;
         if (!Enabled) { element.Opacity = 0; completed?.Invoke(); return; }
-        var fade = Anim(element.Opacity, 0, d, EaseInOut);
+        // Base value = final state BEFORE animating: FillBehavior.Stop
+        // otherwise snaps opacity back to the old base (1) the frame
+        // the fade ends — the Alpha 7 export collapse flash.
+        var from = element.Opacity;
+        element.Opacity = 0;
+        var fade = Anim(from, 0, d, EaseInOut);
         fade.Completed += (_, _) => completed?.Invoke();
         element.BeginAnimation(UIElement.OpacityProperty, fade);
     }
@@ -86,8 +106,9 @@ public static class Motion
     public static void GlideY(TranslateTransform move, double to, TimeSpan? duration = null)
     {
         if (!Enabled) { move.BeginAnimation(TranslateTransform.YProperty, null); move.Y = to; return; }
+        var from = move.Y; move.Y = to; // base = final, no snap-back
         move.BeginAnimation(TranslateTransform.YProperty,
-            Anim(move.Y, to, duration ?? Slow, EaseInOut));
+            Anim(from, to, duration ?? Slow, EaseInOut));
     }
 
     public static void Rotate(RotateTransform rotate, double to, TimeSpan? duration = null)
@@ -98,8 +119,10 @@ public static class Motion
             rotate.Angle = to;
             return;
         }
+        var from = rotate.Angle; rotate.Angle = to; // base = final:
+        // chevron must STAY at 180, not snap back to 0 (Alpha 7 bug)
         rotate.BeginAnimation(RotateTransform.AngleProperty,
-            Anim(rotate.Angle, to, duration ?? Standard, EaseInOut));
+            Anim(from, to, duration ?? Standard, EaseInOut));
     }
 
     /// <summary>Fades an image/icon between opacity states (selected vs

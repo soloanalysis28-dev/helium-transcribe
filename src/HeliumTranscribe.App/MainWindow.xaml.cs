@@ -277,50 +277,81 @@ public partial class MainWindow : Window
     }
 
     private bool _exportOpen;
+    private int _exportAnimGen;
+
+    /// <summary>EXPORT expand/collapse (Alpha 8 fix, Halo video:
+    /// grid expanded OVER the Private card, ghost buttons). The
+    /// animated element is ExportWrap, a Border in normal StackPanel
+    /// flow — growing its Height pushes everything below down in
+    /// layout, never overlays. Inner grid keeps natural Auto height.
+    /// Interruptible: rapid clicks reverse from current height/
+    /// opacity; generation counter voids stale completions; final
+    /// states exact (open: wrapper Height=Auto, opacity 1, buttons
+    /// opacity 1 with animations cleared; closed: Collapsed).</summary>
     private void OnExportToggle(object sender, RoutedEventArgs e)
     {
         _exportOpen = !_exportOpen;
+        var gen = ++_exportAnimGen;
         Motion.Rotate(ExportChevronRotate, _exportOpen ? 180 : 0);
+        ExportToggle.ToolTip = _exportOpen ? "Hide export formats" : "Show export formats";
+        ExportWrap.IsHitTestVisible = _exportOpen;
+
+        var visible = ExportWrap.Visibility == Visibility.Visible;
+        var fromHeight = visible ? ExportWrap.ActualHeight : 0;
+        var fromOpacity = visible ? ExportWrap.Opacity : 0;
+        var buttons = ExportGrid.Children.OfType<Button>().ToList();
+
+        void Settle()
+        {
+            ExportWrap.BeginAnimation(HeightProperty, null);
+            ExportWrap.BeginAnimation(OpacityProperty, null);
+            ExportWrap.Height = _exportOpen ? double.NaN : 0;
+            ExportWrap.Opacity = _exportOpen ? 1 : 0;
+            ExportWrap.Visibility = _exportOpen ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var b in buttons)
+            {
+                b.BeginAnimation(OpacityProperty, null);
+                b.Opacity = 1; // fully opaque, never ghost outlines
+                b.RenderTransform = null;
+            }
+        }
+
+        if (!Motion.Enabled) { Settle(); return; }
+
+        double target = 0;
         if (_exportOpen)
         {
-            ExportGrid.Visibility = Visibility.Visible;
-            ExportGrid.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var target = ExportGrid.DesiredSize.Height;
-            if (!Motion.Enabled)
-            {
-                ExportGrid.Height = double.NaN;
-                ExportGrid.Opacity = 1;
-                return;
-            }
-            ExportGrid.Height = 0;
-            var grow = new DoubleAnimation(0, target, Motion.Slow) { EasingFunction = Motion.EaseOut };
-            grow.Completed += (_, _) => { if (_exportOpen) ExportGrid.Height = double.NaN; };
-            ExportGrid.BeginAnimation(HeightProperty, grow);
-            Motion.FadeSlideIn(ExportGrid, dy: 6, duration: Motion.Slow);
-            // Format buttons stagger in, 30 ms apart, console style.
-            var buttons = ExportGrid.Children.OfType<Button>().ToList();
+            ExportWrap.Visibility = Visibility.Visible;
+            var width = ExportToggle.ActualWidth > 0 ? ExportToggle.ActualWidth : 256;
+            ExportGrid.Measure(new Size(width, double.PositiveInfinity));
+            target = ExportGrid.DesiredSize.Height;
+        }
+
+        var full = _exportOpen ? target : Math.Max(fromHeight, 1);
+        var fraction = full > 0 ? Math.Abs(target - fromHeight) / full : 1;
+        var duration = TimeSpan.FromMilliseconds(140 + 180 * Math.Clamp(fraction, 0, 1));
+
+        var heightAnim = new DoubleAnimation(fromHeight, target, duration)
+        {
+            EasingFunction = Motion.EaseInOut,
+            FillBehavior = FillBehavior.Stop,
+        };
+        heightAnim.Completed += (_, _) => { if (gen == _exportAnimGen) Settle(); };
+        ExportWrap.Height = fromHeight;
+        ExportWrap.BeginAnimation(HeightProperty, heightAnim);
+
+        var fade = new DoubleAnimation(fromOpacity, _exportOpen ? 1 : 0, duration)
+        {
+            EasingFunction = Motion.EaseInOut,
+            FillBehavior = FillBehavior.Stop,
+        };
+        ExportWrap.Opacity = _exportOpen ? 1 : 0; // base = final, no flash
+        ExportWrap.BeginAnimation(OpacityProperty, fade);
+
+        if (_exportOpen && fromHeight < 1)
             for (var i = 0; i < buttons.Count; i++)
                 Motion.FadeSlideIn(buttons[i], dy: 10, duration: Motion.Standard,
                     begin: TimeSpan.FromMilliseconds(30 * i));
-        }
-        else if (!Motion.Enabled)
-        {
-            ExportGrid.Visibility = Visibility.Collapsed;
-            ExportGrid.Opacity = 0;
-        }
-        else
-        {
-            var shrink = new DoubleAnimation(ExportGrid.ActualHeight, 0,
-                TimeSpan.FromMilliseconds(220)) { EasingFunction = Motion.EaseInOut };
-            shrink.Completed += (_, _) =>
-            {
-                if (_exportOpen) return;
-                ExportGrid.Visibility = Visibility.Collapsed;
-                ExportGrid.Height = double.NaN;
-            };
-            ExportGrid.BeginAnimation(HeightProperty, shrink);
-            Motion.FadeOut(ExportGrid, TimeSpan.FromMilliseconds(180));
-        }
     }
 
     private void OnDeleteFastModel(object sender, RoutedEventArgs e)

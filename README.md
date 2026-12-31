@@ -3,7 +3,7 @@
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
 transcript build itself section by section, on your own machine. Nothing is uploaded to the cloud.
 
-By **Helium Systems**. Alpha 7 (0.7.0-alpha.7) — built for confidence first,
+By **Helium Systems**. Alpha 8 (0.8.0-alpha.8) — built for confidence first,
 shipped when it earns it.
 
 ## Changelog
@@ -15,6 +15,13 @@ shipped when it earns it.
   (balanced buttons/icons), modern scrollbar, smooth animations,
   virtualized transcript, join-repeat fix, Done-in counter, auto-harvested
   names + context carryover, temperature-fallback speed cap, timing log.
+- **Alpha 8** — **EXPORT animation bug fix.** Chevron no longer
+  snaps back after rotating, collapse no longer flashes opaque,
+  staggered format buttons no longer flash before their delay,
+  rapid EXPORT clicks reverse smoothly from the current height,
+  expanded grid returns to exact Auto height (no clipping on
+  resize). Motion helpers (Rotate/GlideY/FadeOut) fixed at the
+  root: base value = final state, so nothing snaps back.
 - **Alpha 7** — **Manus trio complete + console motion.** Balanced
   (scales) and World (earth globe with continents) are Manus artwork
   used exactly as-is beside Halo's winged shoe. One motion system
