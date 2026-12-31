@@ -71,7 +71,7 @@
                         <StackPanel>
                             <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="14" LineHeight="20"
                                        Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock Text="Alpha 5" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
+                            <TextBlock Text="Alpha 6" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
                                        Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
@@ -278,7 +278,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="Library" FontSize="20" LineHeight="28" FontWeight="SemiBold"
                            Foreground="{DynamicResource InkBrush}"/>
                 <TextBlock DockPanel.Dock="Top" Margin="0,8,0,16" FontSize="14" LineHeight="20" Foreground="{DynamicResource MutedBrush}"
-                           Text="Finished and half-finished jobs live on this laptop. Reopen a file to resume it."/>
+                           Text="Finished and half-finished jobs live on this machine. Reopen a file to resume it."/>
                 <ListBox x:Name="LibraryList" BorderBrush="{DynamicResource LineBrush}" Background="{DynamicResource SurfaceBrush}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
             </DockPanel>
@@ -372,71 +372,97 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- Right panel (redesigned 2026-12-31, Halo: "beauty muse beauty"):
-             wider column, scrolls instead of clipping, model choices as
-             cards with compact badges instead of a wall of text. -->
+        <!-- Right panel (Alpha 6, Halo's sketch via Manus 2026-12-31):
+             Model icon trio — Fast winged shoe (Halo's exact artwork,
+             as-is), Balanced scales, World globe — explanation neatly
+             below for the selected model only, EXPORT one button that
+             expands the formats, Private by design in neutral language.
+             Panel scrolls; nothing clips. -->
         <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="24">
                     <TextBlock Text="Model" FontSize="14" LineHeight="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
 
-                    <Border Margin="0,12,0,0" Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource LineBrush}"
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="TileFast" Grid.Column="0" Height="88" MinWidth="0" Padding="4,8"
+                                Click="OnModelTile" Tag="Fast" ToolTip="Fast — Parakeet">
+                            <StackPanel>
+                                <Image x:Name="ShoeImage" Source="Assets/fast-shoe.png"
+                                       Width="64" Height="38" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <TextBlock Text="Fast" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource InkBrush}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TileBalanced" Grid.Column="2" Height="88" MinWidth="0" Padding="4,8"
+                                Click="OnModelTile" Tag="Balanced" ToolTip="Balanced — Whisper">
+                            <StackPanel>
+                                <Canvas Width="64" Height="38" HorizontalAlignment="Center">
+                                    <Path x:Name="ScalesIcon" Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Data="M32,4 L32,30 M14,9 L50,9 M14,9 L7,22 L21,22 Z M50,9 L43,22 L57,22 Z M22,34 L42,34 M32,30 L32,34"/>
+                                    <Ellipse x:Name="ScalesRing" Canvas.Left="29" Canvas.Top="1" Width="6" Height="6"
+                                             Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"/>
+                                </Canvas>
+                                <TextBlock Text="Balanced" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource InkBrush}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="TileWorld" Grid.Column="4" Height="88" MinWidth="0" Padding="4,8"
+                                Click="OnModelTile" Tag="World" ToolTip="World languages — coming later">
+                            <StackPanel>
+                                <Canvas Width="64" Height="38" HorizontalAlignment="Center">
+                                    <Ellipse x:Name="GlobeRing" Canvas.Left="13" Canvas.Top="0" Width="38" Height="38"
+                                             Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"/>
+                                    <Path x:Name="GlobeIcon" Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M32,0 C24,10 24,28 32,38 M32,0 C40,10 40,28 32,38 M14,13 L50,13 M14,25 L50,25"/>
+                                </Canvas>
+                                <TextBlock Text="World" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource InkBrush}"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <Border x:Name="ModelExplainCard" Margin="0,12,0,0"
+                            Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource LineBrush}"
                             BorderThickness="1" CornerRadius="{StaticResource CardRadius}" Padding="16,12">
                         <StackPanel>
-                            <RadioButton x:Name="ModelFast" MinHeight="24" GroupName="Model"
-                                         Content="Fast — Parakeet" Checked="OnModelChanged"/>
-                            <WrapPanel Margin="30,8,0,0">
+                            <TextBlock x:Name="ModelTitle" FontSize="14" LineHeight="20" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource InkBrush}"/>
+                            <TextBlock x:Name="ModelNote" Margin="0,4,0,0" FontSize="12.5" LineHeight="18"
+                                       Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+                            <WrapPanel Margin="0,8,0,0">
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,6">
-                                    <TextBlock Text="25 languages" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
+                                    <TextBlock x:Name="Badge1" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
                                 </Border>
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,6">
-                                    <TextBlock Text="466 MB once" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
+                                    <TextBlock x:Name="Badge2" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
                                 </Border>
                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,6">
-                                    <TextBlock Text="2–3.5 GB RAM" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
-                                </Border>
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Margin="0,8,0,0" Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource LineBrush}"
-                            BorderThickness="1" CornerRadius="{StaticResource CardRadius}" Padding="16,12">
-                        <StackPanel>
-                            <RadioButton x:Name="ModelBalanced" MinHeight="24" GroupName="Model"
-                                         Content="Balanced — Whisper" Checked="OnModelChanged"/>
-                            <WrapPanel Margin="30,8,0,0">
-                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,6">
-                                    <TextBlock Text="~100 languages" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
-                                </Border>
-                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,6">
-                                    <TextBlock Text="190 MB once" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
-                                </Border>
-                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,6">
-                                    <TextBlock Text="Names list" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
+                                    <TextBlock x:Name="Badge3" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
                                 </Border>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
 
-                    <Border Margin="0,8,0,0" Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource LineBrush}"
-                            BorderThickness="1" CornerRadius="{StaticResource CardRadius}" Padding="16,12" Opacity="0.55">
-                        <StackPanel>
-                            <RadioButton x:Name="ModelWorld" MinHeight="24" GroupName="Model" IsEnabled="False"
-                                         Content="World languages"/>
-                            <WrapPanel Margin="30,8,0,0">
-                                <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="8" Padding="8,2" Margin="0,0,6,6">
-                                    <TextBlock Text="Coming later" FontSize="11" LineHeight="16" Foreground="{DynamicResource InkBrush}"/>
-                                </Border>
-                            </WrapPanel>
+                    <Button x:Name="ExportToggle" Margin="0,32,0,0" HorizontalAlignment="Stretch" MinWidth="0"
+                            Style="{DynamicResource PrimaryButton}" Click="OnExportToggle"
+                            ToolTip="Show export formats">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="EXPORT" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="ExportChevron" Text="  ▾"/>
                         </StackPanel>
-                    </Border>
-
-                    <TextBlock x:Name="ModelNote" Margin="0,12,0,0" FontSize="12.5" LineHeight="18"
-                               Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
-
-                    <TextBlock Text="Export" FontSize="14" LineHeight="20" FontWeight="SemiBold" Margin="0,32,0,12"
-                               Foreground="{DynamicResource InkBrush}"/>
-                    <Grid>
+                    </Button>
+                    <Grid x:Name="ExportGrid" Margin="0,8,0,0" Visibility="Collapsed" Opacity="0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
@@ -460,7 +486,7 @@
                         <StackPanel>
                             <TextBlock Text="Private by design" FontSize="14" LineHeight="20" FontWeight="SemiBold"
                                        Foreground="{DynamicResource InkBrush}"/>
-                            <TextBlock Text="On this laptop only. Nothing uploaded, ever." Margin="0,4,0,0"
+                            <TextBlock Text="Everything stays on your machine. Nothing is uploaded to the cloud." Margin="0,4,0,0"
                                        Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" FontSize="12.5" LineHeight="18"/>
                         </StackPanel>
                     </Border>

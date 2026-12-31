@@ -154,7 +154,7 @@ public partial class MainWindow : Window
         _settings.Theme = theme;
         _settingsStore.Save(_settings);
         SyncThemeUi();
-        if (_themeFading) { ThemeManager.Apply(theme); WindowChromeTheme.Apply(this, theme); return; }
+        if (_themeFading) { ThemeManager.Apply(theme); WindowChromeTheme.Apply(this, theme); SyncModelUi(); return; }
         _themeFading = true;
         var fadeOut = new DoubleAnimation(0.55, TimeSpan.FromMilliseconds(90))
         {
@@ -164,6 +164,7 @@ public partial class MainWindow : Window
         {
             ThemeManager.Apply(theme);
             WindowChromeTheme.Apply(this, theme);
+            SyncModelUi();
             var fadeIn = new DoubleAnimation(1, TimeSpan.FromMilliseconds(200))
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
@@ -183,12 +184,35 @@ public partial class MainWindow : Window
 
     // ===== Model picker (Alpha 4: Fast = Parakeet, Balanced = Whisper) =====
 
+    // World tile previews its explanation without changing the engine
+    // that will actually run (World is not available yet).
+    private ModelChoice? _modelPreview;
+
     private void SyncModelUi()
     {
         var model = ModelCatalog.Resolve(_settings.Model);
-        ModelFast.IsChecked = model.Choice == ModelChoice.Fast;
-        ModelBalanced.IsChecked = model.Choice == ModelChoice.Balanced;
-        ModelNote.Text = model.Note;
+        var shown = _modelPreview is { } preview ? ModelCatalog.For(preview) : model;
+        StyleTile(TileFast, model.Choice == ModelChoice.Fast);
+        StyleTile(TileBalanced, model.Choice == ModelChoice.Balanced);
+        StyleTile(TileWorld, false);
+        ShoeImage.Opacity = model.Choice == ModelChoice.Fast ? 1.0 : 0.45;
+        var accent = (System.Windows.Media.Brush)FindResource("AccentBrush");
+        var muted = (System.Windows.Media.Brush)FindResource("MutedBrush");
+        ScalesIcon.Stroke = ScalesRing.Stroke = model.Choice == ModelChoice.Balanced ? accent : muted;
+        GlobeIcon.Stroke = GlobeRing.Stroke = muted;
+        ModelTitle.Text = shown.Choice switch
+        {
+            ModelChoice.Fast => "Fast — Parakeet",
+            ModelChoice.Balanced => "Balanced — Whisper",
+            _ => "World languages",
+        };
+        ModelNote.Text = shown.Note;
+        (Badge1.Text, Badge2.Text, Badge3.Text) = shown.Choice switch
+        {
+            ModelChoice.Fast => ("25 languages", "466 MB once", "2–3.5 GB RAM"),
+            ModelChoice.Balanced => ("~100 languages", "190 MB once", "Names list"),
+            _ => ("Coming later", "Best accuracy", "Slow without a graphics chip"),
+        };
         var fastMb = _models.InstalledBytes(ModelCatalog.Fast) / 1_000_000;
         var balancedMb = _models.InstalledBytes(ModelCatalog.Balanced) / 1_000_000;
         ModelStorageText.Text =
@@ -197,12 +221,52 @@ public partial class MainWindow : Window
             "Models download once, then work fully offline.";
     }
 
-    private void OnModelChanged(object sender, RoutedEventArgs e)
+    private void StyleTile(Button tile, bool selected)
     {
-        if (_initializing) return;
-        _settings.Model = ModelFast.IsChecked == true ? ModelChoice.Fast : ModelChoice.Balanced;
-        _settingsStore.Save(_settings);
+        tile.Background = (System.Windows.Media.Brush)FindResource(
+            selected ? "AccentSoftBrush" : "BackgroundBrush");
+        tile.BorderBrush = (System.Windows.Media.Brush)FindResource(
+            selected ? "AccentBrush" : "LineBrush");
+        tile.BorderThickness = new Thickness(selected ? 2 : 1);
+    }
+
+    private void OnModelTile(object sender, RoutedEventArgs e)
+    {
+        if (_initializing || sender is not Button { Tag: string tag }) return;
+        if (tag == "World")
+        {
+            _modelPreview = ModelChoice.World;
+        }
+        else
+        {
+            _modelPreview = null;
+            _settings.Model = tag == "Fast" ? ModelChoice.Fast : ModelChoice.Balanced;
+            _settingsStore.Save(_settings);
+        }
         SyncModelUi();
+        // Explanation swaps in neatly (fade + slight rise, app language).
+        ModelExplainCard.Opacity = 0;
+        ModelExplainCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
+            TimeSpan.FromMilliseconds(180)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    private bool _exportOpen;
+    private void OnExportToggle(object sender, RoutedEventArgs e)
+    {
+        _exportOpen = !_exportOpen;
+        ExportChevron.Text = _exportOpen ? "  ▴" : "  ▾";
+        if (_exportOpen)
+        {
+            ExportGrid.Visibility = Visibility.Visible;
+            ExportGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
+                TimeSpan.FromMilliseconds(200)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+        }
+        else
+        {
+            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(140));
+            fade.Completed += (_, _) => { if (!_exportOpen) ExportGrid.Visibility = Visibility.Collapsed; };
+            ExportGrid.BeginAnimation(OpacityProperty, fade);
+        }
     }
 
     private void OnDeleteFastModel(object sender, RoutedEventArgs e)
@@ -672,7 +736,7 @@ public partial class MainWindow : Window
                     var useFast = ThemedDialog.Show(this, _settings.Theme,
                         "Fast needs more memory",
                         $"Fast (Parakeet) needs about 2–3.5 GB of free memory while it runs, " +
-                        $"and this laptop has about {freeGb:0.0} GB free right now. " +
+                        $"and this machine has about {freeGb:0.0} GB free right now. " +
                         "It may run slowly or fail.",
                         "Continue with Fast", "Use Balanced");
                     if (!useFast)

@@ -13,8 +13,8 @@ namespace HeliumTranscribe.Core;
 /// </summary>
 public static class AppVersion
 {
-    public const string Display = "Alpha 5";
-    public const string Version = "0.5.0-alpha.5";
+    public const string Display = "Alpha 6";
+    public const string Version = "0.6.0-alpha.6";
 
     /// <summary>Alpha 1 = 1, Alpha 2 = 2, Alpha 3 = 3, Alpha 4 = 4 (Parakeet Fast). Jobs saved before
     /// stamping existed read as 0 and are treated as stale.</summary>

@@ -1,9 +1,9 @@
 # Helium Transcribe
 
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
-transcript build itself section by section, on your own laptop. Nothing uploaded, ever.
+transcript build itself section by section, on your own machine. Nothing is uploaded to the cloud.
 
-By **Helium Systems**. Alpha 5 (0.5.0-alpha.5) — built for confidence first,
+By **Helium Systems**. Alpha 6 (0.6.0-alpha.6) — built for confidence first,
 shipped when it earns it.
 
 ## Changelog
@@ -15,6 +15,13 @@ shipped when it earns it.
   (balanced buttons/icons), modern scrollbar, smooth animations,
   virtualized transcript, join-repeat fix, Done-in counter, auto-harvested
   names + context carryover, temperature-fallback speed cap, timing log.
+- **Alpha 6** — **sidebar, Halo's design.** Right panel is now the
+  Model icon trio: Fast (Halo's exact winged-shoe artwork, used as-is),
+  Balanced (scales), World (globe); the explanation appears neatly
+  below for the selected model only, EXPORT is one button that expands
+  the format grid, and the Private by design card uses neutral
+  language: "Everything stays on your machine. Nothing is uploaded to
+  the cloud." Engine version unchanged (4).
 - **Alpha 5** — **in-app updates.** Settings → Updates: check, download
   (progress + SHA-256 verified), restart to update. GitHub Releases is
   the feed (prereleases, `v0.5.0-alpha.5` tags, win-x64 zip + `.sha256`);
@@ -41,7 +48,7 @@ shipped when it earns it.
   re-transcribed fresh instead of silently reused (edited sections kept),
   and the status line says plainly what was resumed vs freshly done.
 
-## What Alpha 5 does
+## What Alpha 6 does
 
 - Rail interface (clean, slim sidebar): Transcribe / Edit / Library / Names / Settings.
 - Edit tab: play any section from its timestamp (loop + 0.75×/1×/1.25× speed),
