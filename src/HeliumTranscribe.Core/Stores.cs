@@ -41,6 +41,8 @@ public sealed class AppSettings
     public ModelChoice Model { get; set; } = ModelChoice.Balanced;
     public string Language { get; set; } = "auto";
     public List<string> Names { get; set; } = new();
+    /// <summary>Quiet update check on startup (Alpha 5). Manual check in Settings always works.</summary>
+    public bool AutoCheckUpdates { get; set; } = true;
 }
 
 public sealed class SettingsStore

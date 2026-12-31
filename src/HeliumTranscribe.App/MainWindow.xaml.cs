@@ -20,6 +20,8 @@ public partial class MainWindow : Window
 {
     private readonly SettingsStore _settingsStore = new(App.DataDir);
     private readonly ModelManager _models = new(App.DataDir);
+    private readonly UpdateService _updates = new(App.DataDir);
+    private UpdateRelease? _availableUpdate;
     private AppSettings _settings;
     private string? _filePath;
     private CancellationTokenSource? _cts;
@@ -119,7 +121,11 @@ public partial class MainWindow : Window
             "Audio: NAudio (MIT). Full notices ship with the app in THIRD-PARTY-NOTICES.md.";
         RefreshLibrary();
         SetActiveNav("Transcribe");
+        UpdateVersionText.Text = $"You are on {AppVersion.Display} ({AppVersion.Version}).";
+        AutoUpdateOn.IsChecked = _settings.AutoCheckUpdates;
+        AutoUpdateOff.IsChecked = !_settings.AutoCheckUpdates;
         _initializing = false;
+        if (_settings.AutoCheckUpdates) _ = CheckForUpdateAsync(quiet: true);
     }
 
     // ===== Theme (Halo, 2026-12-31): live swap, persisted, gentle crossfade =====
@@ -209,6 +215,141 @@ public partial class MainWindow : Window
         _models.Delete(ModelCatalog.Fast);
         SyncModelUi();
         StatusLabel.Text = "Fast model deleted. It will download again next time you use Fast.";
+    }
+
+
+    // ===== Updates (Alpha 5, Halo: "i download updates straight in the app") =====
+    // GitHub Releases feed; check quietly on startup, download in Settings,
+    // restart swaps files. Never interrupts a transcription.
+
+    private void OnAutoUpdateChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        _settings.AutoCheckUpdates = AutoUpdateOn.IsChecked == true;
+        _settingsStore.Save(_settings);
+    }
+
+    private async void OnCheckUpdate(object sender, RoutedEventArgs e) =>
+        await CheckForUpdateAsync(quiet: false);
+
+    private async Task CheckForUpdateAsync(bool quiet)
+    {
+        if (!quiet)
+        {
+            CheckUpdateButton.IsEnabled = false;
+            UpdateStatusText.Text = "Checking for updates…";
+        }
+        try
+        {
+            var latest = await _updates.CheckAsync(CancellationToken.None);
+            AppSemVersion.TryParse(AppVersion.Version, out var current);
+            if (latest is null)
+            {
+                if (!quiet) UpdateStatusText.Text = "No update published yet. You are on the newest build.";
+                return;
+            }
+            if (!latest.Version.IsNewerThan(current))
+            {
+                _availableUpdate = null;
+                DownloadUpdateButton.Visibility = Visibility.Collapsed;
+                RestartUpdateButton.Visibility = Visibility.Collapsed;
+                UpdateStatusText.Text = $"You're up to date — {AppVersion.Display} is the newest.";
+                return;
+            }
+            _availableUpdate = latest;
+            var sizeMb = latest.ZipBytes > 0 ? $" (about {latest.ZipBytes / 1_000_000} MB)" : "";
+            if (_updates.IsStaged(latest))
+            {
+                UpdateStatusText.Text = $"{latest.Version.DisplayName} is downloaded and ready. Restart to update.";
+                DownloadUpdateButton.Visibility = Visibility.Collapsed;
+                RestartUpdateButton.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                UpdateStatusText.Text = $"{latest.Version.DisplayName} is available{sizeMb}.";
+                DownloadUpdateButton.Visibility = Visibility.Visible;
+                RestartUpdateButton.Visibility = Visibility.Collapsed;
+            }
+            if (quiet)
+                StatusLabel.Text = $"Update available: {latest.Version.DisplayName} — Settings, Updates.";
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            if (!quiet)
+                UpdateStatusText.Text = "Couldn't check for updates — no connection? Try again when you're online.";
+        }
+        finally
+        {
+            if (!quiet) CheckUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnDownloadUpdate(object sender, RoutedEventArgs e)
+    {
+        if (_availableUpdate is null) return;
+        if (_cts is not null)
+        {
+            UpdateStatusText.Text = "A transcription is running — download the update when it finishes.";
+            return;
+        }
+        var release = _availableUpdate;
+        DownloadUpdateButton.IsEnabled = false;
+        CheckUpdateButton.IsEnabled = false;
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateProgress.Value = 0;
+        var progress = new Progress<double>(v =>
+        {
+            UpdateProgress.Value = v;
+            UpdateStatusText.Text = $"Downloading {release.Version.DisplayName}… {v * 100:0}%";
+        });
+        try
+        {
+            await _updates.DownloadAsync(release, progress, CancellationToken.None);
+            UpdateStatusText.Text = $"{release.Version.DisplayName} downloaded and verified. Restart to update.";
+            DownloadUpdateButton.Visibility = Visibility.Collapsed;
+            RestartUpdateButton.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText.Text = ex is System.Net.Http.HttpRequestException or TaskCanceledException
+                ? "Download stopped — check your connection and try again."
+                : ex.Message;
+        }
+        finally
+        {
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            DownloadUpdateButton.IsEnabled = true;
+            CheckUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private void OnRestartUpdate(object sender, RoutedEventArgs e)
+    {
+        if (_availableUpdate is null) return;
+        if (_cts is not null)
+        {
+            UpdateStatusText.Text = "A transcription is running — restart to update when it finishes.";
+            return;
+        }
+        if (!UpdateService.InstallDirWritable())
+        {
+            var open = ThemedDialog.Show(this, _settings.Theme,
+                "Can't update this folder",
+                "Windows won't let the app replace its own files here (this happens in Program Files). " +
+                "Download the new version from the release page instead — your models and transcripts stay put.",
+                "Open release page", "Not now");
+            if (open)
+                Process.Start(new ProcessStartInfo(_availableUpdate.PageUrl) { UseShellExecute = true });
+            return;
+        }
+        var go = ThemedDialog.Show(this, _settings.Theme,
+            $"Restart to { _availableUpdate.Version.DisplayName}?",
+            "The app closes, swaps in the new version, and reopens. " +
+            "Your transcripts, names and downloaded models are not touched.",
+            "Restart now", "Later");
+        if (!go) return;
+        _updates.LaunchSwapAndRelaunch(_availableUpdate);
+        Application.Current.Shutdown();
     }
 
     /// <summary>Free physical memory, for the Fast RAM guard. Parakeet

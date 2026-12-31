@@ -526,4 +526,53 @@ public class ModelCatalogTests
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
+
+    [Fact]
+    public void VersionCompare_AlphaNumbersAndRelease()
+    {
+        Assert.True(AppSemVersion.TryParse("v0.5.0-alpha.5", out var a5));
+        Assert.True(AppSemVersion.TryParse("0.4.0-alpha.4", out var a4));
+        Assert.True(a5.IsNewerThan(a4));
+        Assert.False(a4.IsNewerThan(a5));
+        Assert.True(AppSemVersion.TryParse("0.10.0-alpha.10", out var a10));
+        Assert.True(AppSemVersion.TryParse("0.9.0-alpha.9", out var a9));
+        Assert.True(a10.IsNewerThan(a9));
+        Assert.True(AppSemVersion.TryParse("1.0.0", out var rel));
+        Assert.True(AppSemVersion.TryParse("1.0.0-alpha.9", out var pre));
+        Assert.True(rel.IsNewerThan(pre));
+        Assert.Equal("Alpha 5", a5.DisplayName);
+        Assert.False(AppSemVersion.TryParse("not-a-version", out _));
+        Assert.False(AppSemVersion.TryParse(null, out _));
+    }
+
+    [Fact]
+    public void ParseLatest_PicksHighestSemverWithZip_SkipsDraftsAndNoZip()
+    {
+        const string json = """
+        [
+          {"tag_name":"v0.6.0-alpha.6","name":"draft","draft":true,"prerelease":true,
+           "html_url":"https://example/draft",
+           "assets":[{"name":"HeliumTranscribe-Alpha6-win-x64.zip","browser_download_url":"https://example/a6.zip","size":10}]},
+          {"tag_name":"v0.5.0-alpha.5","name":"Alpha 5","draft":false,"prerelease":true,
+           "html_url":"https://example/a5",
+           "assets":[
+             {"name":"HeliumTranscribe-Alpha5-win-x64.zip","browser_download_url":"https://example/a5.zip","size":12345678,
+              "digest":"sha256:ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789"},
+             {"name":"HeliumTranscribe-Alpha5-win-x64.zip.sha256","browser_download_url":"https://example/a5.sha256","size":80}]},
+          {"tag_name":"v0.9.0-alpha.9","name":"no zip","draft":false,"prerelease":true,
+           "html_url":"https://example/a9","assets":[{"name":"notes.txt","browser_download_url":"https://example/n.txt","size":1}]},
+          {"tag_name":"v0.4.0-alpha.4","name":"Alpha 4","draft":false,"prerelease":true,
+           "html_url":"https://example/a4",
+           "assets":[{"name":"HeliumTranscribe-Alpha4-win-x64.zip","browser_download_url":"https://example/a4.zip","size":99}]}
+        ]
+        """;
+        var latest = UpdateFeed.ParseLatest(json);
+        Assert.NotNull(latest);
+        Assert.Equal("v0.5.0-alpha.5", latest!.Tag);
+        Assert.Equal("https://example/a5.zip", latest.ZipUrl);
+        Assert.Equal(12345678, latest.ZipBytes);
+        Assert.Equal("abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789", latest.Sha256);
+        Assert.Equal("https://example/a5.sha256", latest.Sha256Url);
+        Assert.Null(UpdateFeed.ParseLatest("[]"));
+    }
 }

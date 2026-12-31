@@ -3,7 +3,7 @@
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
 transcript build itself section by section, on your own laptop. Nothing uploaded, ever.
 
-By **Helium Systems**. Alpha 4 (0.4.0-alpha.4) — built for confidence first,
+By **Helium Systems**. Alpha 5 (0.5.0-alpha.5) — built for confidence first,
 shipped when it earns it.
 
 ## Changelog
@@ -15,6 +15,13 @@ shipped when it earns it.
   (balanced buttons/icons), modern scrollbar, smooth animations,
   virtualized transcript, join-repeat fix, Done-in counter, auto-harvested
   names + context carryover, temperature-fallback speed cap, timing log.
+- **Alpha 5** — **in-app updates.** Settings → Updates: check, download
+  (progress + SHA-256 verified), restart to update. GitHub Releases is
+  the feed (prereleases, `v0.5.0-alpha.5` tags, win-x64 zip + `.sha256`);
+  quiet check on startup (toggle in Settings), never interrupts a
+  transcription, models/transcripts in LocalAppData are never touched,
+  replaced files are backed up under `updates\backup-<version>`.
+  Engine version unchanged (4).
 - **Alpha 4** — **Fast engine: NVIDIA Parakeet TDT 0.6B v3 (int8) via
   sherpa-onnx.** Selectable in the model picker, persisted; ~466 MB
   checksum-verified download on first use (official sherpa-onnx release
@@ -30,7 +37,7 @@ shipped when it earns it.
   re-transcribed fresh instead of silently reused (edited sections kept),
   and the status line says plainly what was resumed vs freshly done.
 
-## What Alpha 4 does
+## What Alpha 5 does
 
 - Rail interface (clean, slim sidebar): Transcribe / Edit / Library / Names / Settings.
 - Edit tab: play any section from its timestamp (loop + 0.75×/1×/1.25× speed),
@@ -118,3 +125,37 @@ verified against the benchmark copy) from the official sherpa-onnx
 GitHub release. NVIDIA Parakeet weights are CC BY 4.0 — credit NVIDIA.
 Downloaded on first use into `%LocalAppData%\HeliumTranscribe\models`,
 never committed to this repo.
+
+## Releasing (so the in-app updater sees it)
+
+Every shippable change bumps the alpha number (`AppVersion.Display` /
+`Version`, csproj `Version`, sidebar badge) — the updater compares
+semver tags, so an unbumped build is invisible to it. CI must publish a
+GitHub **prerelease** per push to main, tagged from `AppVersion`, with
+`HeliumTranscribe-Alpha<N>-win-x64.zip` + `.sha256` sidecar assets.
+Workflow addition needed in `.github/workflows/build.yml` (the GitHub
+App cannot edit workflow files; apply via web editor): add
+`permissions: contents: write` at job level, rename the artifact to
+`HeliumTranscribe-Alpha5-win-x64`, and append after "Upload artifact":
+
+```yaml
+      - name: Zip + checksum for in-app updater
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path src/HeliumTranscribe.Core/AppVersion.cs -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
+          $alpha = ($ver -split 'alpha\.')[1]
+          $zip = "HeliumTranscribe-Alpha$alpha-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File "$zip.sha256" -Encoding ascii
+          "TAG=v$ver" >> $env:GITHUB_ENV
+          "ZIP=$zip" >> $env:GITHUB_ENV
+      - name: Publish prerelease (update feed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release view $env:TAG 2>$null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG $env:ZIP "$env:ZIP.sha256" --clobber }
+          else { gh release create $env:TAG $env:ZIP "$env:ZIP.sha256" --prerelease --title "Helium Transcribe $env:TAG" --notes "Alpha build. Update in-app: Settings, Updates." }
+```
