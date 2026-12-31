@@ -2,7 +2,7 @@ namespace HeliumTranscribe.Core;
 
 public sealed record ModelInfo(
     ModelChoice Choice, string DisplayName, string FileName, string? DownloadUrl,
-    long SizeBytes, string? Sha256, bool AvailableInAlpha1, string Note);
+    long SizeBytes, string? Sha256, bool AvailableNow, string Note);
 
 public static class ModelCatalog
 {
@@ -17,7 +17,7 @@ public static class ModelCatalog
 
     public static readonly ModelInfo Fast = new(
         ModelChoice.Fast, "Fast", "parakeet-tdt-0.6b-v3-int8", null, 0, null,
-        false, "Pro. Coming in Alpha 2 (NVIDIA Parakeet).");
+        false, "Pro. Coming later (NVIDIA Parakeet).");
 
     public static readonly ModelInfo World = new(
         ModelChoice.World, "World languages", "ggml-large-v3-turbo-q5_0.bin", null, 0, null,

@@ -112,9 +112,9 @@ public partial class MainWindow : Window
         NamesBox.Text = string.Join(Environment.NewLine, _settings.Names);
         ModelNote.Text = ModelCatalog.Balanced.Note;
         AboutText.Text =
-            "Helium Transcribe Alpha 1 by Helium Systems.\n" +
+            $"Helium Transcribe {AppVersion.Display} ({AppVersion.Version}) by Helium Systems.\n" +
             "Speech engine: OpenAI Whisper (MIT licence) via whisper.cpp and Whisper.net (MIT).\n" +
-            "Fast model (Alpha 2): NVIDIA Parakeet, CC BY 4.0 — credit to NVIDIA.\n" +
+            "Fast model (coming later): NVIDIA Parakeet, CC BY 4.0 — credit to NVIDIA.\n" +
             "Audio: NAudio (MIT). Full notices ship with the app in THIRD-PARTY-NOTICES.md.";
         RefreshLibrary();
         SetActiveNav("Transcribe");
@@ -372,9 +372,21 @@ public partial class MainWindow : Window
         _pendingEditOldText.Clear();
         _filePath = path;
         FileLabel.Text = Path.GetFileName(path);
-        FileHint.Text = "Ready. Long recordings are done in sections — text appears as each section finishes. " +
-                        "If you stop halfway, reopening the same file resumes where it left off.";
+        // Say plainly what Transcribe will do with any saved job: resume
+        // it, or redo it because an older version produced it. A rerun
+        // must never silently hand back the old transcript.
+        var savedStore = new JobStore(Path.Combine(App.DataDir, "jobs"), path);
+        var savedCount = savedStore.LoadSections().Count;
+        FileHint.Text = savedCount == 0
+            ? "Ready. Long recordings are done in sections — text appears as each section finishes. " +
+              "If you stop halfway, reopening the same file resumes where it left off."
+            : savedStore.IsStale
+                ? $"A saved transcript from an older version exists ({savedCount} section(s)). " +
+                  "Transcribe will redo it fresh with the current engine — your edited sections are kept."
+                : $"Saved transcript found ({savedCount} section(s)). Transcribe resumes from it; " +
+                  "Transcribe again deletes it and starts fresh.";
         StartButton.IsEnabled = true;
+        AgainButton.IsEnabled = true;
         _rows.Clear();
         _sections.Clear();
         Progress.BeginAnimation(RangeBase.ValueProperty, null);
@@ -382,12 +394,36 @@ public partial class MainWindow : Window
         ProgressLabel.Text = "";
     }
 
-    private async void OnStart(object sender, RoutedEventArgs e)
+    private void OnStart(object sender, RoutedEventArgs e) => StartTranscription(fresh: false);
+
+    /// <summary>"Transcribe again": delete the saved job for this file and
+    /// run from scratch — the explicit escape hatch from resume.</summary>
+    private void OnTranscribeAgain(object sender, RoutedEventArgs e)
+    {
+        if (_filePath is null || _cts is not null) return;
+        var store = new JobStore(Path.Combine(App.DataDir, "jobs"), _filePath);
+        var saved = store.LoadSections();
+        if (saved.Values.Any(s => s.Edited))
+        {
+            var answer = MessageBox.Show(
+                "Transcribe again deletes the saved transcript for this file, " +
+                "including sections you edited by hand. Continue?",
+                "Transcribe again", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+        store.Clear();
+        _editSignature = "";
+        StatusLabel.Text = "Saved transcript deleted — transcribing fresh.";
+        StartTranscription(fresh: true);
+    }
+
+    private async void StartTranscription(bool fresh)
     {
         if (_filePath is null || _cts is not null) return;
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         StartButton.IsEnabled = false;
+        AgainButton.IsEnabled = false;
         ChooseButton.IsEnabled = false;
         CancelButton.Visibility = Visibility.Visible;
         _rows.Clear();
@@ -412,11 +448,15 @@ public partial class MainWindow : Window
             var audio = await new AudioDecoder().DecodeAsync(_filePath, ct);
             decodeClock.Stop();
             if (audio.Duration > TimeSpan.FromMinutes(30))
-                StatusLabel.Text = "Long file — sections will keep memory flat. Free limit is about 30 minutes per file in the release; Alpha 1 lets you test longer.";
+                StatusLabel.Text = $"Long file — sections will keep memory flat. Free limit is about 30 minutes per file in the release; {AppVersion.Display} lets you test longer.";
 
             var store = new JobStore(Path.Combine(App.DataDir, "jobs"), _filePath);
-            store.SaveInfo(new JobInfo(_filePath, new FileInfo(_filePath).Length,
-                model.DisplayName, 0, DateTimeOffset.UtcNow));
+            // Only stamp job info for a brand-new job. Overwriting an
+            // existing job's info here would erase its engine version
+            // before the runner's stale check can see it.
+            if (store.LoadInfo() is null && store.LoadSections().Count == 0)
+                store.SaveInfo(new JobInfo(_filePath, new FileInfo(_filePath).Length,
+                    model.DisplayName, 0, DateTimeOffset.UtcNow, AppVersion.EngineVersion));
 
             using var engine = new WhisperEngine(modelPath, _settings.Language);
             var runner = new TranscriptionRunner(engine);
@@ -454,8 +494,8 @@ public partial class MainWindow : Window
                         slowest = (doneSection.Index + 1, p.SectionElapsed);
                 }
                 SetProgress(p.SectionTotal == 0 ? 0 : (double)p.SectionDone / p.SectionTotal);
-                lastLabel = p.Label;
-                ProgressLabel.Text = $"{p.Label} · {FormatElapsed(clock.Elapsed)}";
+                lastLabel = p.Resumed ? p.Label + " (resumed)" : p.Label;
+                ProgressLabel.Text = $"{lastLabel} · {FormatElapsed(clock.Elapsed)}";
                 if (p.Latest is { } latest && latest.Text.Length > 0 &&
                     _sections.All(s => s.Index != latest.Index))
                 {
@@ -486,6 +526,18 @@ public partial class MainWindow : Window
             _editSignature = ""; // Edit tab rebuilds from the fresh sections
             var speed = clock.Elapsed.TotalSeconds > 0
                 ? audio.Duration.TotalSeconds / clock.Elapsed.TotalSeconds : 0;
+            // Plain resumed-vs-fresh accounting: the user must always know
+            // whether they are looking at new work or a saved transcript.
+            var origin = runner.StaleDiscardedCount > 0
+                ? $" Saved transcript was from an older version — {runner.StaleDiscardedCount} section(s) re-transcribed fresh" +
+                  (runner.ResumedCount > 0 ? $", {runner.ResumedCount} edited section(s) kept." : ".")
+                : runner.ResumedCount > 0 && runner.FreshCount > 0
+                    ? $" {runner.ResumedCount} section(s) resumed from the saved job, {runner.FreshCount} freshly transcribed."
+                    : runner.ResumedCount > 0
+                        ? " All sections resumed from the saved job — nothing re-transcribed. Use Transcribe again for a fresh run."
+                        : fresh
+                            ? " Transcribed fresh from scratch."
+                            : "";
             StatusLabel.Text = sections.Count == 0
                 ? "No speech found in that file."
                 : $"Done in {FormatElapsed(clock.Elapsed)} — {sections.Count} section(s), " +
@@ -493,7 +545,7 @@ public partial class MainWindow : Window
                   (slowest.Index > 0
                       ? $", slowest section {slowest.Index} ({FormatElapsed(slowest.Elapsed)})"
                       : "") +
-                  ". Export on the right.";
+                  ". Export on the right." + origin;
             ProgressLabel.Text = sections.Count == 0
                 ? ""
                 : $"Done in {FormatElapsed(clock.Elapsed)} · {sections.Count} of {sections.Count} sections";
@@ -511,6 +563,7 @@ public partial class MainWindow : Window
             _cts.Dispose();
             _cts = null;
             StartButton.IsEnabled = _filePath is not null;
+            AgainButton.IsEnabled = _filePath is not null;
             ChooseButton.IsEnabled = true;
             CancelButton.Visibility = Visibility.Collapsed;
         }

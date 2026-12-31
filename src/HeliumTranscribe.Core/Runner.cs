@@ -21,6 +21,14 @@ public sealed class TranscriptionRunner
     private readonly ITranscriptionEngine _engine;
     public TranscriptionRunner(ITranscriptionEngine engine) => _engine = engine;
 
+    /// <summary>Sections reused from the saved job in the last run.</summary>
+    public int ResumedCount { get; private set; }
+    /// <summary>Sections the engine transcribed fresh in the last run.</summary>
+    public int FreshCount { get; private set; }
+    /// <summary>Saved sections discarded because an older engine made
+    /// them (user-edited sections are kept, never counted here).</summary>
+    public int StaleDiscardedCount { get; private set; }
+
     public async Task<IReadOnlyList<TranscriptSection>> RunAsync(
         DecodedAudio audio,
         JobStore? store,
@@ -30,6 +38,19 @@ public sealed class TranscriptionRunner
     {
         var plan = SectionPlanner.Plan(audio.Samples, audio.SampleRate);
         var done = store?.LoadSections() ?? new Dictionary<int, TranscriptSection>();
+        ResumedCount = FreshCount = StaleDiscardedCount = 0;
+
+        // Version gate: sections from an older engine are stale and get
+        // re-transcribed, never silently reused as the final transcript.
+        // User-edited sections survive — typed fixes are not ours to drop.
+        if (store is not null && done.Count > 0 &&
+            store.SavedEngineVersion != AppVersion.EngineVersion)
+        {
+            var kept = done.Where(kv => kv.Value.Edited)
+                           .ToDictionary(kv => kv.Key, kv => kv.Value);
+            StaleDiscardedCount = done.Count - kept.Count;
+            done = kept;
+        }
         var results = new List<TranscriptSection>(plan.Count);
         var harvester = new NameHarvester();
         var completed = 0;
@@ -41,8 +62,10 @@ public sealed class TranscriptionRunner
             {
                 results.Add(saved);
                 harvester.Harvest(saved.Text);
+                ResumedCount++;
                 completed++;
-                progress?.Report(new TranscribeProgress(completed, plan.Count, saved));
+                progress?.Report(new TranscribeProgress(
+                    completed, plan.Count, saved, Resumed: true));
                 continue;
             }
 
@@ -63,9 +86,22 @@ public sealed class TranscriptionRunner
             store?.SaveSection(result);
             results.Add(result);
             harvester.Harvest(result.Text);
+            FreshCount++;
             completed++;
             progress?.Report(new TranscribeProgress(
                 completed, plan.Count, result, clock.Elapsed, retried, prompt.Length));
+        }
+
+        // Stamp the job with the current engine version so the next open
+        // resumes instead of re-transcribing. Only on a completed run:
+        // a cancelled stale-job redo stays stale and redoes cleanly.
+        if (store is not null)
+        {
+            var info = store.LoadInfo();
+            store.SaveInfo(info is null
+                ? new JobInfo(store.SourcePath, 0, _engine.Name, plan.Count,
+                    DateTimeOffset.UtcNow, AppVersion.EngineVersion)
+                : info with { SectionTotal = plan.Count, EngineVersion = AppVersion.EngineVersion });
         }
         return results;
     }

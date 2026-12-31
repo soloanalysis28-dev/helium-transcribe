@@ -227,11 +227,97 @@ public class RunnerTests : IDisposable
         Assert.True(callsAfterFirst >= 2);
 
         // Second run: everything resumed from disk, engine never called.
-        var second = await new TranscriptionRunner(engine)
+        var resumeRunner = new TranscriptionRunner(engine);
+        var second = await resumeRunner
             .RunAsync(audio, store, Array.Empty<string>(), null, CancellationToken.None);
         Assert.Equal(callsAfterFirst, engine.Calls);
         Assert.Equal(first.Count, second.Count);
         Assert.Equal(first[0].Text, second[0].Text);
+        Assert.Equal(second.Count, resumeRunner.ResumedCount);
+        Assert.Equal(0, resumeRunner.FreshCount);
+        Assert.Equal(0, resumeRunner.StaleDiscardedCount);
+    }
+
+    private static DecodedAudio TestAudio()
+    {
+        var samples = new float[16000 * 70];
+        for (var i = 0; i < samples.Length; i++)
+            samples[i] = (i / 16000) % 16 == 15 ? 0.0005f : 0.3f;
+        return new DecodedAudio(samples, 16000, TimeSpan.FromSeconds(70));
+    }
+
+    /// <summary>Rewinds a saved job to look like an older engine made it:
+    /// no version stamp, job info at version 0 (pre-stamping format).</summary>
+    private static void MakeStale(JobStore store)
+    {
+        var stamp = Path.Combine(store.DirectoryPath, "engine-version.txt");
+        if (File.Exists(stamp)) File.Delete(stamp);
+        store.SaveInfo(new JobInfo("meeting.wav", 0, "Fake", 0,
+            DateTimeOffset.UtcNow, EngineVersion: 0));
+    }
+
+    [Fact]
+    public async Task Runner_StaleJob_RetranscribesInsteadOfReusingOldTranscript()
+    {
+        // Halo's Bible rerun, 2026-12-31: engine fixes shipped, rerun
+        // handed back the old transcript because resume reused everything.
+        var audio = TestAudio();
+        var store = new JobStore(_dir, "meeting.wav");
+        var engine = new FakeEngine();
+        var first = await new TranscriptionRunner(engine)
+            .RunAsync(audio, store, Array.Empty<string>(), null, CancellationToken.None);
+        var callsAfterFirst = engine.Calls;
+
+        MakeStale(store);
+        Assert.True(store.IsStale);
+
+        var rerun = new TranscriptionRunner(engine);
+        var second = await rerun
+            .RunAsync(audio, store, Array.Empty<string>(), null, CancellationToken.None);
+        Assert.True(engine.Calls > callsAfterFirst); // engine actually ran
+        Assert.Equal(first.Count, rerun.StaleDiscardedCount);
+        Assert.Equal(0, rerun.ResumedCount);
+        Assert.Equal(second.Count, rerun.FreshCount);
+        // And the job is stamped current again for the next open.
+        Assert.False(store.IsStale);
+        Assert.Equal(AppVersion.EngineVersion, store.SavedEngineVersion);
+    }
+
+    [Fact]
+    public async Task Runner_StaleJob_KeepsUserEditedSections()
+    {
+        var audio = TestAudio();
+        var store = new JobStore(_dir, "meeting.wav");
+        var engine = new FakeEngine();
+        var first = await new TranscriptionRunner(engine)
+            .RunAsync(audio, store, Array.Empty<string>(), null, CancellationToken.None);
+
+        var edited = first[0] with { Text = "Hand-fixed Melchizedek.", Edited = true };
+        store.SaveSection(edited);
+        MakeStale(store);
+
+        var rerun = new TranscriptionRunner(engine);
+        var second = await rerun
+            .RunAsync(audio, store, Array.Empty<string>(), null, CancellationToken.None);
+        Assert.Equal("Hand-fixed Melchizedek.", second[0].Text);
+        Assert.Equal(1, rerun.ResumedCount);
+        Assert.Equal(first.Count - 1, rerun.StaleDiscardedCount);
+    }
+
+    [Fact]
+    public void JobStore_Clear_RemovesSavedJob()
+    {
+        var store = new JobStore(_dir, "meeting.wav");
+        store.SaveSection(new TranscriptSection(0, TimeSpan.Zero, TimeSpan.FromSeconds(24), "First."));
+        store.SaveInfo(new JobInfo("meeting.wav", 0, "Fake", 1,
+            DateTimeOffset.UtcNow, AppVersion.EngineVersion));
+        Assert.Single(store.LoadSections());
+
+        store.Clear(); // "Transcribe again"
+        Assert.Empty(store.LoadSections());
+        Assert.Null(store.LoadInfo());
+        Assert.False(store.IsStale);
+        Assert.Equal(0, store.SavedEngineVersion);
     }
 
     [Fact]

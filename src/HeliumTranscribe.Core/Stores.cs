@@ -52,22 +52,33 @@ public sealed class SettingsStore
 }
 
 public sealed record JobInfo(
-    string SourcePath, long SourceBytes, string Model, int SectionTotal, DateTimeOffset CreatedUtc);
+    string SourcePath, long SourceBytes, string Model, int SectionTotal, DateTimeOffset CreatedUtc,
+    // Engine version that produced the saved sections. Jobs saved before
+    // stamping existed deserialize as 0 = stale, never silently reused.
+    int EngineVersion = 0);
 
 /// <summary>
 /// Crash-safe job storage. Each finished section is its own JSON file, written
 /// atomically the moment it completes. Reopening the same file resumes where
-/// it stopped instead of starting over.
+/// it stopped instead of starting over — but only for sections produced by
+/// the current engine version. Older sections are stale: re-transcribing
+/// after an engine fix must not hand back the old transcript (Halo's Bible
+/// rerun, 2026-12-31). User-edited sections are the one exception: a fix
+/// the user typed is never thrown away by a version bump.
 /// </summary>
 public sealed class JobStore
 {
     private readonly string _dir;
     public JobStore(string rootDirectory, string sourcePath)
     {
+        SourcePath = sourcePath;
         _dir = Path.Combine(rootDirectory, JobKey(sourcePath));
     }
 
+    public string SourcePath { get; }
     public string DirectoryPath => _dir;
+
+    private string StampPath => Path.Combine(_dir, "engine-version.txt");
 
     public static string JobKey(string sourcePath)
     {
@@ -81,8 +92,52 @@ public sealed class JobStore
     public void SaveInfo(JobInfo info) => AtomicJson.Write(Path.Combine(_dir, "job.json"), info);
     public JobInfo? LoadInfo() => AtomicJson.Read<JobInfo>(Path.Combine(_dir, "job.json"));
 
-    public void SaveSection(TranscriptSection section) =>
+    /// <summary>Engine version that produced the saved sections, or 0 for
+    /// jobs saved before stamping existed (treated as stale).</summary>
+    public int SavedEngineVersion
+    {
+        get
+        {
+            try
+            {
+                if (File.Exists(StampPath) &&
+                    int.TryParse(File.ReadAllText(StampPath).Trim(), out var stamped))
+                    return stamped;
+            }
+            catch (IOException) { /* fall through to job.json */ }
+            return LoadInfo()?.EngineVersion ?? 0;
+        }
+    }
+
+    /// <summary>True when saved sections exist but were produced by an
+    /// older engine — they must be re-transcribed, not reused as final.</summary>
+    public bool IsStale =>
+        SavedEngineVersion != AppVersion.EngineVersion && LoadSections().Count > 0;
+
+    public void SaveSection(TranscriptSection section)
+    {
+        // Stamp the engine version when the FIRST section of a fresh job
+        // lands, so an interrupted current-version job still resumes.
+        // Never stamp over an existing unstamped job (e.g. an Edit-tab
+        // save into an old job) — that would bless stale sections.
+        var freshJob = !Directory.Exists(_dir) ||
+                       !Directory.EnumerateFiles(_dir, "section-*.json").Any();
         AtomicJson.Write(Path.Combine(_dir, $"section-{section.Index:0000}.json"), section);
+        if (freshJob && !File.Exists(StampPath))
+            File.WriteAllText(StampPath, AppVersion.EngineVersion.ToString());
+    }
+
+    /// <summary>Deletes the whole saved job (sections, info, stamp) so the
+    /// next run transcribes from scratch. "Transcribe again" path.</summary>
+    public void Clear()
+    {
+        try
+        {
+            if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+        }
+        catch (IOException) { /* a locked file must not crash the app */ }
+        catch (UnauthorizedAccessException) { }
+    }
 
     public IReadOnlyDictionary<int, TranscriptSection> LoadSections()
     {

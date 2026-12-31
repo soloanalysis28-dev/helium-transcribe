@@ -3,9 +3,25 @@
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
 transcript build itself section by section, on your own laptop. Nothing uploaded, ever.
 
-By **Helium Systems**. Alpha 1 — built for confidence first, shipped when it earns it.
+By **Helium Systems**. Alpha 3 (0.3.0-alpha.3) — built for confidence first,
+shipped when it earns it.
 
-## What Alpha 1 does
+## Changelog
+
+- **Alpha 1** — core: Rail interface, logo A/D picker, section engine
+  (pause-split, overlap-stitched, crash-resume), Whisper Small first-run
+  download, TXT/SRT/Copy export, Names dictionary.
+- **Alpha 2** — polish + accuracy: dark/light themes, one geometry system
+  (balanced buttons/icons), modern scrollbar, smooth animations,
+  virtualized transcript, join-repeat fix, Done-in counter, auto-harvested
+  names + context carryover, temperature-fallback speed cap, timing log.
+- **Alpha 3** — Edit tab (listen per section, fix in place, learn corrected
+  names), themed custom title bar, and **Transcribe again** with
+  engine-version stamping: saved transcripts from older versions are
+  re-transcribed fresh instead of silently reused (edited sections kept),
+  and the status line says plainly what was resumed vs freshly done.
+
+## What Alpha 3 does
 
 - Rail interface (clean, slim sidebar): Transcribe / Edit / Library / Names / Settings.
 - Edit tab: play any section from its timestamp (loop + 0.75×/1×/1.25× speed),
@@ -21,7 +37,11 @@ By **Helium Systems**. Alpha 1 — built for confidence first, shipped when it e
   ("Section 12 of 48"). This is not optional polish: feeding Whisper a whole long
   file makes it skip sentences (benchmarked 2026-12-30).
 - Every finished section is saved immediately. Close the app or stop halfway,
-  reopen the same file, and it resumes where it left off.
+  reopen the same file, and it resumes where it left off. Saved jobs carry an
+  engine version: after an update that changes transcription output, old
+  sections are re-transcribed fresh (hand-edited sections are kept), the
+  status line says what was resumed vs freshly done, and **Transcribe again**
+  deletes the saved job and starts from scratch any time.
 - Names dictionary: add people/place/company spellings once; they are fed to the
   engine so names stop being the main source of mistakes.
 - Export .txt (with timestamps), .srt subtitles, or copy plain text.
@@ -48,7 +68,7 @@ compile-check on Linux, but it only runs on Windows 10+.
 |---|---|---|
 | Whisper.net + Whisper.net.Runtime (+ NoAvx) | **1.8.1** | Newest Whisper.net (1.9.6) needs Windows 11 and .NET 10. 1.8.1 keeps Windows 10 + .NET 8 working. MIT. |
 | NAudio | **2.4.0** | NAudio 3.x needs .NET 9+. 2.4.0 is the last .NET 8 line. MIT. |
-| org.k2fsa.sherpa.onnx | not yet referenced (latest 2.0.4, Apache-2.0) | Planned for Alpha 2 Fast/Parakeet. Not added until wired, to keep Alpha 1 lean. |
+| org.k2fsa.sherpa.onnx | not yet referenced (latest 2.0.4, Apache-2.0) | Planned for Fast/Parakeet. Not added until wired, to keep the app lean. |
 | xunit / Microsoft.NET.Test.Sdk | 2.9.2 / 17.11.1 | Core tests. |
 
 Model: `ggml-small-q5_1.bin` (190,085,487 bytes, SHA-256
@@ -70,7 +90,7 @@ committed to this repo. A bundled-model installer is a later option.
 
 ## Deferred (honest list)
 
-Speaker labels · Fast/Parakeet engine (Alpha 2) · World/Turbo model · batch queue ·
+Speaker labels · Fast/Parakeet engine · World/Turbo model · batch queue ·
 watch folder · second "perfect" pass · licence keys / Dodo checkout · Microsoft
 Store package · auto-update · code signing · macOS build (Windows first;
 Core is cross-platform so a Mac UI can reuse the engine later — WPF itself

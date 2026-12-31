@@ -150,6 +150,11 @@
             <Style x:Key="PrimaryActionButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
                 <Setter Property="Width" Value="{StaticResource ActionButtonWidth}"/>
             </Style>
+            <!-- Same 40px height/radius/padding; wider only so the longer
+                 "Transcribe again" label is never squeezed (geometry grid). -->
+            <Style x:Key="WideActionButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Width" Value="168"/>
+            </Style>
             <!-- Square icon button: same 40px height/radius as every control -->
             <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Width" Value="{StaticResource ControlHeight}"/>

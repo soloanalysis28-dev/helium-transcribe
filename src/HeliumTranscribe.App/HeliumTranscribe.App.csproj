@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>HeliumTranscribe.App</RootNamespace>
     <AssemblyName>HeliumTranscribe</AssemblyName>
-    <Version>0.1.0-alpha.1</Version>
+    <Version>0.3.0-alpha.3</Version>
     <!-- Lets the project compile-check on non-Windows machines; the app itself runs on Windows 10+. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

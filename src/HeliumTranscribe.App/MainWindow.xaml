@@ -71,7 +71,7 @@
                         <StackPanel>
                             <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="14" LineHeight="20"
                                        Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock Text="Alpha 1" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
+                            <TextBlock Text="Alpha 3" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
                                        Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
@@ -124,6 +124,9 @@
                         <Button x:Name="ChooseButton" Content="Choose file" Style="{DynamicResource ActionButton}" Click="OnChooseFile"/>
                         <Button x:Name="StartButton" Content="Transcribe" Margin="12,0,0,0"
                                 Style="{DynamicResource PrimaryActionButton}" Click="OnStart" IsEnabled="False"/>
+                        <Button x:Name="AgainButton" Content="Transcribe again" Margin="12,0,0,0"
+                                Style="{DynamicResource WideActionButton}" Click="OnTranscribeAgain" IsEnabled="False"
+                                ToolTip="Delete the saved transcript for this file and transcribe it fresh"/>
                         <Button x:Name="CancelButton" Content="Stop" Margin="12,0,0,0"
                                 Style="{DynamicResource ActionButton}" Click="OnCancel" Visibility="Collapsed"/>
                     </StackPanel>
@@ -342,7 +345,7 @@
             <StackPanel Margin="24">
                 <TextBlock Text="Model" FontSize="14" LineHeight="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
                 <RadioButton x:Name="ModelFast" Margin="0,8,0,0" MinHeight="36" GroupName="Model" IsEnabled="False"
-                             Content="Fast — Pro (Alpha 2)"/>
+                             Content="Fast — Pro (coming later)"/>
                 <RadioButton x:Name="ModelBalanced" MinHeight="36" GroupName="Model" IsChecked="True"
                              Content="Balanced — built in"/>
                 <RadioButton x:Name="ModelWorld" MinHeight="36" GroupName="Model" IsEnabled="False"
