@@ -100,6 +100,20 @@ public class StitcherTests
     }
 
     [Fact]
+    public void TrimOverlap_DropsRepeatedJoinPhrase()
+    {
+        // Shape of Halo's first real file, 2026-12-31: the next section
+        // opened by repeating the previous section's closing words.
+        Assert.Equal("happened with this little movie.",
+            Stitcher.TrimOverlap(
+                "called Sylvester Stallone. And yet, something magical.",
+                "And yet, something magical happened with this little movie."));
+        Assert.Equal("Next sentence.",
+            Stitcher.TrimOverlap("Hello there.", "Next sentence."));
+        Assert.Equal("Only this", Stitcher.TrimOverlap("", "Only this"));
+    }
+
+    [Fact]
     public void Append_EmptySides()
     {
         Assert.Equal("Only this", Stitcher.Append("", "Only this"));

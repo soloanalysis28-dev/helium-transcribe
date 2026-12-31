@@ -36,6 +36,10 @@ public sealed class TranscriptionRunner
             }
 
             var text = await TranscribeWithRetryAsync(audio, section, names, ct).ConfigureAwait(false);
+            // Drop the overlap phrase repeated from the previous section so
+            // the saved section (UI, TXT, SRT) never repeats the join.
+            if (results.Count > 0)
+                text = Stitcher.TrimOverlap(results[^1].Text, text);
             var result = new TranscriptSection(section.Index, section.CoreStart, section.CoreEnd, text.Trim());
             store?.SaveSection(result);
             results.Add(result);
