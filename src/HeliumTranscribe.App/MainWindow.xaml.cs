@@ -486,7 +486,7 @@ public partial class MainWindow : Window
         if (_models.IsReady(model)) return _models.PathFor(model);
         var sizeMb = model.SizeBytes / 1_000_000;
         StatusLabel.Text =
-            $"One-time download: {model.DisplayName} model (about {sizeMb} MB). After this, fully offline.";
+            $"Downloading the {model.DisplayName} model once (about {sizeMb} MB). Then fully offline.";
         var download = new Progress<double>(p =>
         {
             SetProgress(p);

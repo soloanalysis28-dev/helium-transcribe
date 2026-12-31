@@ -184,15 +184,21 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="RadioButton">
-                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <!-- Grid, not StackPanel: content gets the remaining
+                                 width and wraps instead of clipping at the edge. -->
+                            <Grid Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
                                 <Grid Width="20" Height="20" VerticalAlignment="Center">
                                     <Ellipse Fill="{DynamicResource SurfaceBrush}"
                                              Stroke="{DynamicResource LineBrush}" StrokeThickness="1.5"/>
                                     <Ellipse x:Name="Dot" Width="10" Height="10" Opacity="0"
                                              Fill="{DynamicResource AccentBrush}"/>
                                 </Grid>
-                                <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
-                            </StackPanel>
+                                <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsChecked" Value="True">
                                     <Trigger.EnterActions>

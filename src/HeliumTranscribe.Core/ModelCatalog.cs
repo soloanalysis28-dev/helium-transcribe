@@ -13,8 +13,7 @@ public static class ModelCatalog
         "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
         190_085_487,
         "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
-        true, "Balanced — Whisper Small, about 100 languages. About 190 MB " +
-              "download on first use, then works offline. Names list applies.");
+        true, "Best all-rounder. The Names list applies.");
 
     // NVIDIA Parakeet TDT 0.6B v3 int8, sherpa-onnx export (Alpha 4).
     // Size/SHA-256 are the exact archive benchmarked 2026-12-30
@@ -27,12 +26,7 @@ public static class ModelCatalog
         "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
         488_140_948,
         "45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d",
-        true, "Fast — NVIDIA Parakeet. English + 24 European languages, " +
-              "several times faster on long files. About 466 MB download on " +
-              "first use, then works offline. Needs about 2–3.5 GB of free " +
-              "memory while it runs. The Names list does not apply to Fast " +
-              "(Parakeet takes no spelling hints) — fix names in Edit, or " +
-              "use Balanced when names matter most.");
+        true, "Fastest on long files. Names list doesn't apply — fix names in Edit.");
 
     /// <summary>Files that must exist (exact sizes, from the benchmarked
     /// archive) before Fast counts as downloaded. encoder.int8.weights is
@@ -49,8 +43,7 @@ public static class ModelCatalog
 
     public static readonly ModelInfo World = new(
         ModelChoice.World, "World languages", "ggml-large-v3-turbo-q5_0.bin", null, 0, null,
-        false, "World languages — Whisper Turbo, about 100 languages, best " +
-               "accuracy, slow without a graphics chip. Coming later.");
+        false, "Best accuracy, slow without a graphics chip.");
 
     public static IReadOnlyList<ModelInfo> All { get; } = new[] { Fast, Balanced, World };
     public static ModelInfo For(ModelChoice choice) => All.First(m => m.Choice == choice);
