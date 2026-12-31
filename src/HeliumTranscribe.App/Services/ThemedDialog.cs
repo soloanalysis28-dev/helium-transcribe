@@ -117,8 +117,9 @@ public static class ThemedDialog
                 Color = Colors.Black,
             },
         };
-        var scale = new ScaleTransform(0.96, 0.96);
-        card.RenderTransform = scale;
+        var scale = new ScaleTransform(0.94, 0.94);
+        var rise = new TranslateTransform(0, 14);
+        card.RenderTransform = new TransformGroup { Children = { scale, rise } };
 
         var backdrop = new Border
         {
@@ -130,13 +131,22 @@ public static class ThemedDialog
 
         dialog.Loaded += (_, _) =>
         {
-            var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            if (!Motion.Enabled)
+            {
+                backdrop.Opacity = 1;
+                scale.ScaleX = scale.ScaleY = 1;
+                rise.Y = 0;
+                primary.Focus();
+                return;
+            }
             backdrop.BeginAnimation(UIElement.OpacityProperty,
-                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease });
+                new DoubleAnimation(0, 1, Motion.Fast) { EasingFunction = Motion.EaseOut });
             scale.BeginAnimation(ScaleTransform.ScaleXProperty,
-                new DoubleAnimation(0.96, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+                new DoubleAnimation(0.94, 1, Motion.Standard) { EasingFunction = Motion.EaseOut });
             scale.BeginAnimation(ScaleTransform.ScaleYProperty,
-                new DoubleAnimation(0.96, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+                new DoubleAnimation(0.94, 1, Motion.Standard) { EasingFunction = Motion.EaseOut });
+            rise.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(14, 0, Motion.Standard) { EasingFunction = Motion.EaseOut });
             primary.Focus();
         };
         // Esc is wired via IsCancel; make the safe choice explicit too.

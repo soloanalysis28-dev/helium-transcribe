@@ -43,22 +43,25 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Grid>
+                            <!-- Console motion (Alpha 7): hover lifts/scales the
+                                 whole control, press squashes it, keyboard focus
+                                 fades a ring in. Transform+opacity only. -->
+                            <Grid RenderTransformOrigin="0.5,0.5">
+                                <Grid.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform x:Name="RootScale"/>
+                                        <TranslateTransform x:Name="RootMove"/>
+                                    </TransformGroup>
+                                </Grid.RenderTransform>
                                 <Border x:Name="Root" Background="{TemplateBinding Background}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="{TemplateBinding BorderThickness}"
-                                        CornerRadius="{StaticResource ControlRadius}" RenderTransformOrigin="0.5,0.5">
-                                    <Border.RenderTransform>
-                                        <ScaleTransform x:Name="RootScale"/>
-                                    </Border.RenderTransform>
-                                </Border>
+                                        CornerRadius="{StaticResource ControlRadius}"/>
                                 <Border x:Name="HoverOverlay" Background="{DynamicResource HoverBrush}"
-                                        CornerRadius="{StaticResource ControlRadius}" Opacity="0" IsHitTestVisible="False"
-                                        RenderTransformOrigin="0.5,0.5">
-                                    <Border.RenderTransform>
-                                        <ScaleTransform x:Name="HoverScale"/>
-                                    </Border.RenderTransform>
-                                </Border>
+                                        CornerRadius="{StaticResource ControlRadius}" Opacity="0" IsHitTestVisible="False"/>
+                                <Border x:Name="FocusRing" BorderBrush="{DynamicResource AccentBrush}"
+                                        BorderThickness="2" CornerRadius="{StaticResource ControlRadius}"
+                                        Opacity="0" IsHitTestVisible="False"/>
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   Margin="{TemplateBinding Padding}"/>
                             </Grid>
@@ -69,9 +72,30 @@
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="HoverOverlay"
                                                                  Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.14">
+                                                                 To="1" Duration="0:0:0.18">
                                                     <DoubleAnimation.EasingFunction>
-                                                        <QuadraticEase EasingMode="EaseOut"/>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="RootScale"
+                                                                 Storyboard.TargetProperty="ScaleX"
+                                                                 To="1.015" Duration="0:0:0.18">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="RootScale"
+                                                                 Storyboard.TargetProperty="ScaleY"
+                                                                 To="1.015" Duration="0:0:0.18">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="RootMove"
+                                                                 Storyboard.TargetProperty="Y"
+                                                                 To="-1" Duration="0:0:0.18">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
                                             </Storyboard>
@@ -82,9 +106,58 @@
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="HoverOverlay"
                                                                  Storyboard.TargetProperty="Opacity"
+                                                                 To="0" Duration="0:0:0.22">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="RootScale"
+                                                                 Storyboard.TargetProperty="ScaleX"
+                                                                 To="1" Duration="0:0:0.22">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="RootScale"
+                                                                 Storyboard.TargetProperty="ScaleY"
+                                                                 To="1" Duration="0:0:0.22">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="RootMove"
+                                                                 Storyboard.TargetProperty="Y"
+                                                                 To="0" Duration="0:0:0.22">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.ExitActions>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="FocusRing"
+                                                                 Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.18">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <Trigger.ExitActions>
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="FocusRing"
+                                                                 Storyboard.TargetProperty="Opacity"
                                                                  To="0" Duration="0:0:0.18">
                                                     <DoubleAnimation.EasingFunction>
-                                                        <QuadraticEase EasingMode="EaseOut"/>
+                                                        <QuinticEase EasingMode="EaseOut"/>
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
                                             </Storyboard>
@@ -97,16 +170,10 @@
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="RootScale"
                                                                  Storyboard.TargetProperty="ScaleX"
-                                                                 To="0.98" Duration="0:0:0.09"/>
+                                                                 To="0.97" Duration="0:0:0.09"/>
                                                 <DoubleAnimation Storyboard.TargetName="RootScale"
                                                                  Storyboard.TargetProperty="ScaleY"
-                                                                 To="0.98" Duration="0:0:0.09"/>
-                                                <DoubleAnimation Storyboard.TargetName="HoverScale"
-                                                                 Storyboard.TargetProperty="ScaleX"
-                                                                 To="0.98" Duration="0:0:0.09"/>
-                                                <DoubleAnimation Storyboard.TargetName="HoverScale"
-                                                                 Storyboard.TargetProperty="ScaleY"
-                                                                 To="0.98" Duration="0:0:0.09"/>
+                                                                 To="0.97" Duration="0:0:0.09"/>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </Trigger.EnterActions>
@@ -115,16 +182,10 @@
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="RootScale"
                                                                  Storyboard.TargetProperty="ScaleX"
-                                                                 To="1" Duration="0:0:0.14"/>
+                                                                 To="1" Duration="0:0:0.18"/>
                                                 <DoubleAnimation Storyboard.TargetName="RootScale"
                                                                  Storyboard.TargetProperty="ScaleY"
-                                                                 To="1" Duration="0:0:0.14"/>
-                                                <DoubleAnimation Storyboard.TargetName="HoverScale"
-                                                                 Storyboard.TargetProperty="ScaleX"
-                                                                 To="1" Duration="0:0:0.14"/>
-                                                <DoubleAnimation Storyboard.TargetName="HoverScale"
-                                                                 Storyboard.TargetProperty="ScaleY"
-                                                                 To="1" Duration="0:0:0.14"/>
+                                                                 To="1" Duration="0:0:0.18"/>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </Trigger.ExitActions>
@@ -163,7 +224,7 @@
                 <Setter Property="FontSize" Value="18"/>
             </Style>
             <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Height" Value="64"/>
+                <Setter Property="Height" Value="56"/>
                 <Setter Property="MinWidth" Value="0"/>
                 <Setter Property="Margin" Value="8,2"/>
                 <Setter Property="Padding" Value="0"/>
@@ -195,7 +256,12 @@
                                     <Ellipse Fill="{DynamicResource SurfaceBrush}"
                                              Stroke="{DynamicResource LineBrush}" StrokeThickness="1.5"/>
                                     <Ellipse x:Name="Dot" Width="10" Height="10" Opacity="0"
-                                             Fill="{DynamicResource AccentBrush}"/>
+                                             Fill="{DynamicResource AccentBrush}"
+                                             RenderTransformOrigin="0.5,0.5">
+                                        <Ellipse.RenderTransform>
+                                            <ScaleTransform x:Name="DotScale" ScaleX="0.4" ScaleY="0.4"/>
+                                        </Ellipse.RenderTransform>
+                                    </Ellipse>
                                 </Grid>
                                 <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"/>
                             </Grid>
@@ -206,7 +272,25 @@
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="Dot"
                                                                  Storyboard.TargetProperty="Opacity"
-                                                                 To="1" Duration="0:0:0.12"/>
+                                                                 To="1" Duration="0:0:0.18">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <QuinticEase EasingMode="EaseOut"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="DotScale"
+                                                                 Storyboard.TargetProperty="ScaleX"
+                                                                 To="1" Duration="0:0:0.26">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
+                                                <DoubleAnimation Storyboard.TargetName="DotScale"
+                                                                 Storyboard.TargetProperty="ScaleY"
+                                                                 To="1" Duration="0:0:0.26">
+                                                    <DoubleAnimation.EasingFunction>
+                                                        <BackEase EasingMode="EaseOut" Amplitude="0.6"/>
+                                                    </DoubleAnimation.EasingFunction>
+                                                </DoubleAnimation>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </Trigger.EnterActions>
@@ -215,7 +299,13 @@
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="Dot"
                                                                  Storyboard.TargetProperty="Opacity"
-                                                                 To="0" Duration="0:0:0.12"/>
+                                                                 To="0" Duration="0:0:0.14"/>
+                                                <DoubleAnimation Storyboard.TargetName="DotScale"
+                                                                 Storyboard.TargetProperty="ScaleX"
+                                                                 To="0.4" Duration="0:0:0.14"/>
+                                                <DoubleAnimation Storyboard.TargetName="DotScale"
+                                                                 Storyboard.TargetProperty="ScaleY"
+                                                                 To="0.4" Duration="0:0:0.14"/>
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </Trigger.ExitActions>
@@ -347,7 +437,7 @@
                             <Border Background="Transparent">
                                 <Border x:Name="ThumbPill" Width="6" MinHeight="36"
                                         HorizontalAlignment="Center" Margin="0,2"
-                                        CornerRadius="3"
+                                        CornerRadius="3" Opacity="0.55"
                                         Background="{DynamicResource ScrollThumbBrush}"/>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -358,10 +448,13 @@
                                         <BeginStoryboard>
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="ThumbPill"
+                                                                 Storyboard.TargetProperty="Opacity"
+                                                                 To="1" Duration="0:0:0.18"/>
+                                                <DoubleAnimation Storyboard.TargetName="ThumbPill"
                                                                  Storyboard.TargetProperty="Width"
-                                                                 To="10" Duration="0:0:0.16">
+                                                                 To="10" Duration="0:0:0.18">
                                                     <DoubleAnimation.EasingFunction>
-                                                        <QuadraticEase EasingMode="EaseOut"/>
+                                                        <QuinticEase EasingMode="EaseOut"/>
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
                                             </Storyboard>
@@ -371,10 +464,13 @@
                                         <BeginStoryboard>
                                             <Storyboard>
                                                 <DoubleAnimation Storyboard.TargetName="ThumbPill"
+                                                                 Storyboard.TargetProperty="Opacity"
+                                                                 To="0.55" Duration="0:0:0.26"/>
+                                                <DoubleAnimation Storyboard.TargetName="ThumbPill"
                                                                  Storyboard.TargetProperty="Width"
-                                                                 To="6" Duration="0:0:0.2">
+                                                                 To="6" Duration="0:0:0.26">
                                                     <DoubleAnimation.EasingFunction>
-                                                        <QuadraticEase EasingMode="EaseOut"/>
+                                                        <QuinticEase EasingMode="EaseOut"/>
                                                     </DoubleAnimation.EasingFunction>
                                                 </DoubleAnimation>
                                             </Storyboard>
@@ -493,13 +589,53 @@
 
             <!-- ===== Owned popups follow the theme too (tooltips exist today;
                  TextBox right-click menu is ours to theme, file picker is OS) ===== -->
+            <!-- Sliding tooltip (Alpha 7, Muse rail): pill label fades +
+                 slides 8px in beside the icon, 180ms quintic. -->
             <Style TargetType="ToolTip">
                 <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
                 <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="Padding" Value="10,6"/>
-                <Setter Property="FontSize" Value="12.5"/>
+                <Setter Property="Padding" Value="12,7"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToolTip">
+                            <Border x:Name="TipRoot" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="10" Padding="{TemplateBinding Padding}"
+                                    Opacity="0">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="TipMove" X="-8"/>
+                                </Border.RenderTransform>
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="TipRoot"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             From="0" To="1" Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <QuinticEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="TipMove"
+                                                             Storyboard.TargetProperty="X"
+                                                             From="-8" To="0" Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <QuinticEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
             <Style TargetType="ContextMenu">
                 <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>

@@ -43,6 +43,8 @@ public sealed class AppSettings
     public List<string> Names { get; set; } = new();
     /// <summary>Quiet update check on startup (Alpha 5). Manual check in Settings always works.</summary>
     public bool AutoCheckUpdates { get; set; } = true;
+    /// <summary>Left rail expanded to labels (Alpha 7, Muse-style). Slim icon rail by default.</summary>
+    public bool RailExpanded { get; set; }
 }
 
 public sealed class SettingsStore

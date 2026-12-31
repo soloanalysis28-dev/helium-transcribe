@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>HeliumTranscribe.App</RootNamespace>
     <AssemblyName>HeliumTranscribe</AssemblyName>
-    <Version>0.6.0-alpha.6</Version>
+    <Version>0.7.0-alpha.7</Version>
     <!-- Taskbar/Explorer/Alt-Tab icon: Logo D, multi-size .ico (16-256). -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- Lets the project compile-check on non-Windows machines; the app itself runs on Windows 10+. -->
@@ -39,6 +39,9 @@
     <!-- Halo's exact winged-shoe artwork (Manus, 2026-12-31), used as-is
          for Fast. Ships base64 like app.ico; decoded before build. -->
     <Resource Include="Assets\fast-shoe.png" />
+    <!-- Manus scales + globe (2026-12-31), artwork as-is like the shoe. -->
+    <Resource Include="Assets\balanced-scales.png" />
+    <Resource Include="Assets\world-globe.png" />
   </ItemGroup>
   <Target Name="DecodeAppIcon" BeforeTargets="PrepareForBuild"
           Condition="!Exists('Assets\app.ico') And '$(OS)' == 'Windows_NT'">
@@ -47,5 +50,13 @@
   <Target Name="DecodeFastShoe" BeforeTargets="PrepareForBuild"
           Condition="!Exists('Assets\fast-shoe.png') And '$(OS)' == 'Windows_NT'">
     <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllBytes('Assets\fast-shoe.png',[Convert]::FromBase64String([IO.File]::ReadAllText('Assets\fast-shoe.png.b64')))&quot;" />
+  </Target>
+  <Target Name="DecodeBalancedScales" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('Assets\balanced-scales.png') And '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllBytes('Assets\balanced-scales.png',[Convert]::FromBase64String([IO.File]::ReadAllText('Assets\balanced-scales.png.b64')))&quot;" />
+  </Target>
+  <Target Name="DecodeWorldGlobe" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('Assets\world-globe.png') And '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllBytes('Assets\world-globe.png',[Convert]::FromBase64String([IO.File]::ReadAllText('Assets\world-globe.png.b64')))&quot;" />
   </Target>
 </Project>

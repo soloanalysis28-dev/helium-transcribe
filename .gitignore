@@ -11,3 +11,5 @@ models/
 # Generated from app.ico.b64 at build time
 src/HeliumTranscribe.App/Assets/app.ico
 src/HeliumTranscribe.App/Assets/fast-shoe.png
+src/HeliumTranscribe.App/Assets/balanced-scales.png
+src/HeliumTranscribe.App/Assets/world-globe.png

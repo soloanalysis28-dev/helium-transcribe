@@ -48,66 +48,121 @@
 
         <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="88"/>
+            <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="288"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Rail -->
-        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+        <!-- Rail (Alpha 7, Muse-style per Halo's video): slim icon rail,
+             hover tooltips slide in beside icons, toggle expands
+             64 -> 220 revealing labels staggered, hover + selection
+             pills glide. -->
+        <Border x:Name="RailBorder" Grid.Column="0" Width="64" ClipToBounds="True"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="0,16,0,8">
                     <ContentControl x:Name="LogoHost" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Helium" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="14" LineHeight="20"
-                               Foreground="{DynamicResource InkBrush}" Margin="0,8,0,0"/>
-                    <TextBlock Text="Transcribe" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
-                               Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock x:Name="RailWordmark" Text="Helium Transcribe" HorizontalAlignment="Center"
+                               FontWeight="SemiBold" FontSize="14" LineHeight="20"
+                               Foreground="{DynamicResource InkBrush}" Margin="0,8,0,0"
+                               Opacity="0" Visibility="Collapsed"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="12,0,12,16">
+                    <Button x:Name="RailToggleButton" Style="{DynamicResource IconButton}"
+                            HorizontalAlignment="Center" Margin="0,0,0,12" Click="OnRailToggle"
+                            ToolTip="Expand / collapse sidebar" ToolTipService.Placement="Right"
+                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250">
+                        <TextBlock x:Name="RailChevron" Text="»" RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform><RotateTransform x:Name="RailChevronRotate"/></TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Button>
                     <Button x:Name="ThemeToggleButton" Content="☾" Style="{DynamicResource IconButton}"
                             HorizontalAlignment="Center" Margin="0,0,0,12" Click="OnThemeToggle"
-                            ToolTip="Switch dark / light theme"/>
-                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="{StaticResource ControlRadius}" Padding="8,10">
+                            ToolTip="Switch dark / light theme" ToolTipService.Placement="Right"
+                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"/>
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="{StaticResource ControlRadius}" Padding="4,10">
                         <StackPanel>
-                            <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="14" LineHeight="20"
+                            <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="12" LineHeight="16"
                                        Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock Text="Alpha 6" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
+                            <TextBlock Text="Alpha 7" HorizontalAlignment="Center" FontSize="10" LineHeight="14"
                                        Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                <StackPanel Margin="0,16,0,0">
-                    <Button x:Name="NavTranscribe" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Transcribe">
-                        <StackPanel><TextBlock Text="≋" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                               TextAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Transcribe" FontSize="11" Height="16" LineHeight="16"
-                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                <Grid Margin="0,16,0,0" VerticalAlignment="Top">
+                    <Border x:Name="NavHoverPill" Height="56" Margin="8,6" VerticalAlignment="Top" Opacity="0"
+                            Background="{DynamicResource HoverBrush}"
+                            CornerRadius="{StaticResource ControlRadius}">
+                        <Border.RenderTransform><TranslateTransform x:Name="NavHoverMove"/></Border.RenderTransform>
+                    </Border>
+                    <Border x:Name="NavIndicator" Height="56" Margin="8,6" VerticalAlignment="Top"
+                            Background="{DynamicResource AccentSoftBrush}"
+                            CornerRadius="{StaticResource ControlRadius}">
+                        <Border.RenderTransform><TranslateTransform x:Name="NavIndicatorMove"/></Border.RenderTransform>
+                    </Border>
+                <StackPanel>
+                    <Button x:Name="NavTranscribe" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Transcribe"
+                            ToolTip="Transcribe" ToolTipService.Placement="Right"
+                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
+                            MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="≋" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="NavTranscribeLabel" Grid.Column="1" Text="Transcribe" FontSize="14" LineHeight="20"
+                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="NavEdit" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Edit">
-                        <StackPanel><TextBlock Text="✎" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                               TextAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Edit" FontSize="11" Height="16" LineHeight="16"
-                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                    <Button x:Name="NavEdit" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Edit"
+                            ToolTip="Edit" ToolTipService.Placement="Right"
+                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
+                            MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="✎" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="NavEditLabel" Grid.Column="1" Text="Edit" FontSize="14" LineHeight="20"
+                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="NavLibrary" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Library">
-                        <StackPanel><TextBlock Text="▤" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                               TextAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Library" FontSize="11" Height="16" LineHeight="16"
-                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                    <Button x:Name="NavLibrary" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Library"
+                            ToolTip="Library" ToolTipService.Placement="Right"
+                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
+                            MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="▤" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="NavLibraryLabel" Grid.Column="1" Text="Library" FontSize="14" LineHeight="20"
+                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="NavNames" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Names">
-                        <StackPanel><TextBlock Text="◉" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                               TextAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Names" FontSize="11" Height="16" LineHeight="16"
-                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                    <Button x:Name="NavNames" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Names"
+                            ToolTip="Names" ToolTipService.Placement="Right"
+                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
+                            MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="◉" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="NavNamesLabel" Grid.Column="1" Text="Names" FontSize="14" LineHeight="20"
+                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="NavSettings" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Settings">
-                        <StackPanel><TextBlock Text="⚙" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                               TextAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Settings" FontSize="11" Height="16" LineHeight="16"
-                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                    <Button x:Name="NavSettings" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Settings"
+                            ToolTip="Settings" ToolTipService.Placement="Right"
+                            ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
+                            MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="⚙" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="NavSettingsLabel" Grid.Column="1" Text="Settings" FontSize="14" LineHeight="20"
+                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
+                        </Grid>
                     </Button>
                 </StackPanel>
+                </Grid>
             </DockPanel>
         </Border>
 
@@ -130,9 +185,25 @@
                         <Button x:Name="CancelButton" Content="Stop" Margin="12,0,0,0"
                                 Style="{DynamicResource ActionButton}" Click="OnCancel" Visibility="Collapsed"/>
                     </StackPanel>
-                    <ProgressBar x:Name="Progress" Height="8" Margin="0,16,0,8" Minimum="0" Maximum="1"
-                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource AccentSoftBrush}"
-                                 BorderThickness="0"/>
+                    <Grid Margin="0,16,0,8" Height="8" ClipToBounds="True">
+                        <ProgressBar x:Name="Progress" Minimum="0" Maximum="1"
+                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource AccentSoftBrush}"
+                                     BorderThickness="0"/>
+                        <!-- Shimmer sweep while transcribing (Motion, Alpha 7) -->
+                        <Border x:Name="ProgressShimmer" Width="120" HorizontalAlignment="Left"
+                                CornerRadius="4" Opacity="0" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                    <GradientStop Color="#66FFFFFF" Offset="0.5"/>
+                                    <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="ProgressShimmerMove" X="-140"/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Grid>
                     <TextBlock x:Name="ProgressLabel" Text="" Foreground="{DynamicResource MutedBrush}" FontSize="12.5" Height="20" LineHeight="20"/>
                 </StackPanel>
                 <Border Margin="0,16,0,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
@@ -372,7 +443,7 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- Right panel (Alpha 6, Halo's sketch via Manus 2026-12-31):
+        <!-- Right panel (Alpha 6/7, Halo's sketch via Manus 2026-12-31):
              Model icon trio — Fast winged shoe (Halo's exact artwork,
              as-is), Balanced scales, World globe — explanation neatly
              below for the selected model only, EXPORT one button that
@@ -390,42 +461,34 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Button x:Name="TileFast" Grid.Column="0" Height="88" MinWidth="0" Padding="4,8"
-                                Click="OnModelTile" Tag="Fast" ToolTip="Fast — Parakeet">
+                                Click="OnModelTile" MouseEnter="OnTileHover" MouseLeave="OnTileHoverLeave" ToolTipService.Placement="Left" ToolTipService.HorizontalOffset="-10" ToolTipService.InitialShowDelay="250" Tag="Fast" ToolTip="Fast — Parakeet">
                             <StackPanel>
                                 <Image x:Name="ShoeImage" Source="Assets/fast-shoe.png"
                                        Width="64" Height="38" Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality"/>
-                                <TextBlock Text="Fast" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
+                                <TextBlock x:Name="TileFastLabel" Text="Fast" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource InkBrush}"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="TileBalanced" Grid.Column="2" Height="88" MinWidth="0" Padding="4,8"
-                                Click="OnModelTile" Tag="Balanced" ToolTip="Balanced — Whisper">
+                                Click="OnModelTile" MouseEnter="OnTileHover" MouseLeave="OnTileHoverLeave" ToolTipService.Placement="Left" ToolTipService.HorizontalOffset="-10" ToolTipService.InitialShowDelay="250" Tag="Balanced" ToolTip="Balanced — Whisper">
                             <StackPanel>
-                                <Canvas Width="64" Height="38" HorizontalAlignment="Center">
-                                    <Path x:Name="ScalesIcon" Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                          Data="M32,4 L32,30 M14,9 L50,9 M14,9 L7,22 L21,22 Z M50,9 L43,22 L57,22 Z M22,34 L42,34 M32,30 L32,34"/>
-                                    <Ellipse x:Name="ScalesRing" Canvas.Left="29" Canvas.Top="1" Width="6" Height="6"
-                                             Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"/>
-                                </Canvas>
-                                <TextBlock Text="Balanced" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
+<Image x:Name="ScalesImage" Source="Assets/balanced-scales.png"
+                                       Width="46" Height="38" Stretch="Uniform" HorizontalAlignment="Center"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <TextBlock x:Name="TileBalancedLabel" Text="Balanced" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource InkBrush}"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="TileWorld" Grid.Column="4" Height="88" MinWidth="0" Padding="4,8"
-                                Click="OnModelTile" Tag="World" ToolTip="World languages — coming later">
+                                Click="OnModelTile" MouseEnter="OnTileHover" MouseLeave="OnTileHoverLeave" ToolTipService.Placement="Left" ToolTipService.HorizontalOffset="-10" ToolTipService.InitialShowDelay="250" Tag="World" ToolTip="World languages — coming later">
                             <StackPanel>
-                                <Canvas Width="64" Height="38" HorizontalAlignment="Center">
-                                    <Ellipse x:Name="GlobeRing" Canvas.Left="13" Canvas.Top="0" Width="38" Height="38"
-                                             Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"/>
-                                    <Path x:Name="GlobeIcon" Stroke="{DynamicResource MutedBrush}" StrokeThickness="2"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                          Data="M32,0 C24,10 24,28 32,38 M32,0 C40,10 40,28 32,38 M14,13 L50,13 M14,25 L50,25"/>
-                                </Canvas>
-                                <TextBlock Text="World" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
+<Image x:Name="GlobeImage" Source="Assets/world-globe.png"
+                                       Width="38" Height="38" Stretch="Uniform" HorizontalAlignment="Center"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <TextBlock x:Name="TileWorldLabel" Text="World" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
                                            Foreground="{DynamicResource InkBrush}"/>
                             </StackPanel>
@@ -459,10 +522,14 @@
                             ToolTip="Show export formats">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="EXPORT" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="ExportChevron" Text="  ▾"/>
+                            <TextBlock x:Name="ExportChevron" Text="  ▾" RenderTransformOrigin="0.5,0.5">
+                                <TextBlock.RenderTransform>
+                                    <RotateTransform x:Name="ExportChevronRotate"/>
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
                         </StackPanel>
                     </Button>
-                    <Grid x:Name="ExportGrid" Margin="0,8,0,0" Visibility="Collapsed" Opacity="0">
+                    <Grid x:Name="ExportGrid" Margin="0,8,0,0" Visibility="Collapsed" Opacity="0" ClipToBounds="True">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>

@@ -3,7 +3,7 @@
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
 transcript build itself section by section, on your own machine. Nothing is uploaded to the cloud.
 
-By **Helium Systems**. Alpha 6 (0.6.0-alpha.6) — built for confidence first,
+By **Helium Systems**. Alpha 7 (0.7.0-alpha.7) — built for confidence first,
 shipped when it earns it.
 
 ## Changelog
@@ -15,6 +15,19 @@ shipped when it earns it.
   (balanced buttons/icons), modern scrollbar, smooth animations,
   virtualized transcript, join-repeat fix, Done-in counter, auto-harvested
   names + context carryover, temperature-fallback speed cap, timing log.
+- **Alpha 7** — **Manus trio complete + console motion.** Balanced
+  (scales) and World (earth globe with continents) are Manus artwork
+  used exactly as-is beside Halo's winged shoe. One motion system
+  (`Services/Motion.cs`): page crossfade/slide with a gliding nav
+  selection pill, model-tile pop with colour-faded selection and
+  explanation crossfade, EXPORT height expand with rotating chevron
+  and staggered format buttons, button hover lift / press squash /
+  focus-ring fade, radio dot pop, theme crossfade, progress glide +
+  shimmer while transcribing, section append rise, status fade-swap,
+  dialog rise/scale, scrollbar thumb fade, window-open entrance. Left rail is Muse-style: slim 64px icon rail, sliding hover tooltips, expand/collapse to 220px with staggered labels (persisted), hover pill glide; model tiles share the language (hover lift, label slide, sliding tooltip, select pop).
+  Opacity/transform only, quintic ease-out, 180–320 ms; respects the
+  Windows animation-effects setting (reduced motion = instant).
+  Engine version unchanged (4).
 - **Alpha 6** — **sidebar, Halo's design.** Right panel is now the
   Model icon trio: Fast (Halo's exact winged-shoe artwork, used as-is),
   Balanced (scales), World (globe); the explanation appears neatly
@@ -48,7 +61,7 @@ shipped when it earns it.
   re-transcribed fresh instead of silently reused (edited sections kept),
   and the status line says plainly what was resumed vs freshly done.
 
-## What Alpha 6 does
+## What Alpha 7 does
 
 - Rail interface (clean, slim sidebar): Transcribe / Edit / Library / Names / Settings.
 - Edit tab: play any section from its timestamp (loop + 0.75×/1×/1.25× speed),

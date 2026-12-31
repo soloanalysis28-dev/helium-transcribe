@@ -121,10 +121,13 @@ public partial class MainWindow : Window
             "Audio: NAudio (MIT). Full notices ship with the app in THIRD-PARTY-NOTICES.md.";
         RefreshLibrary();
         SetActiveNav("Transcribe");
+        ApplyRail(expanded: _settings.RailExpanded, animate: false);
         UpdateVersionText.Text = $"You are on {AppVersion.Display} ({AppVersion.Version}).";
         AutoUpdateOn.IsChecked = _settings.AutoCheckUpdates;
         AutoUpdateOff.IsChecked = !_settings.AutoCheckUpdates;
         _initializing = false;
+        // Window-open entrance: whole app fades/rises in once (Alpha 7).
+        Loaded += (_, _) => Motion.FadeSlideIn(RootGrid, dy: 12, duration: Motion.Slow);
         if (_settings.AutoCheckUpdates) _ = CheckForUpdateAsync(quiet: true);
     }
 
@@ -154,20 +157,23 @@ public partial class MainWindow : Window
         _settings.Theme = theme;
         _settingsStore.Save(_settings);
         SyncThemeUi();
-        if (_themeFading) { ThemeManager.Apply(theme); WindowChromeTheme.Apply(this, theme); SyncModelUi(); return; }
-        _themeFading = true;
-        var fadeOut = new DoubleAnimation(0.55, TimeSpan.FromMilliseconds(90))
+        if (_themeFading || !Motion.Enabled)
         {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            ThemeManager.Apply(theme); WindowChromeTheme.Apply(this, theme); SyncModelUi(); return;
+        }
+        _themeFading = true;
+        var fadeOut = new DoubleAnimation(0.45, TimeSpan.FromMilliseconds(120))
+        {
+            EasingFunction = Motion.EaseInOut
         };
         fadeOut.Completed += (_, _) =>
         {
             ThemeManager.Apply(theme);
             WindowChromeTheme.Apply(this, theme);
             SyncModelUi();
-            var fadeIn = new DoubleAnimation(1, TimeSpan.FromMilliseconds(200))
+            var fadeIn = new DoubleAnimation(1, TimeSpan.FromMilliseconds(280))
             {
-                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                EasingFunction = Motion.EaseOut,
                 FillBehavior = FillBehavior.Stop
             };
             fadeIn.Completed += (_, _) => { RootGrid.Opacity = 1; _themeFading = false; };
@@ -178,7 +184,7 @@ public partial class MainWindow : Window
 
     private void ApplyLogo()
     {
-        LogoHost.Content = LogoFactory.Create(_settings.Logo, 54);
+        LogoHost.Content = LogoFactory.Create(_settings.Logo, 40);
         TitleLogoHost.Content = LogoFactory.Create(_settings.Logo, 24);
     }
 
@@ -192,14 +198,14 @@ public partial class MainWindow : Window
     {
         var model = ModelCatalog.Resolve(_settings.Model);
         var shown = _modelPreview is { } preview ? ModelCatalog.For(preview) : model;
-        StyleTile(TileFast, model.Choice == ModelChoice.Fast);
-        StyleTile(TileBalanced, model.Choice == ModelChoice.Balanced);
-        StyleTile(TileWorld, false);
-        ShoeImage.Opacity = model.Choice == ModelChoice.Fast ? 1.0 : 0.45;
-        var accent = (System.Windows.Media.Brush)FindResource("AccentBrush");
-        var muted = (System.Windows.Media.Brush)FindResource("MutedBrush");
-        ScalesIcon.Stroke = ScalesRing.Stroke = model.Choice == ModelChoice.Balanced ? accent : muted;
-        GlobeIcon.Stroke = GlobeRing.Stroke = muted;
+        StyleTile(TileFast, model.Choice == ModelChoice.Fast && _modelPreview is null);
+        StyleTile(TileBalanced, model.Choice == ModelChoice.Balanced && _modelPreview is null);
+        StyleTile(TileWorld, _modelPreview == ModelChoice.World);
+        // Manus artwork as-is for all three tiles; selection is shown
+        // by tile accent + artwork opacity, never by redrawing.
+        Motion.FadeTo(ShoeImage, model.Choice == ModelChoice.Fast ? 1.0 : 0.45);
+        Motion.FadeTo(ScalesImage, model.Choice == ModelChoice.Balanced ? 1.0 : 0.45);
+        Motion.FadeTo(GlobeImage, _modelPreview == ModelChoice.World ? 1.0 : 0.45);
         ModelTitle.Text = shown.Choice switch
         {
             ModelChoice.Fast => "Fast — Parakeet",
@@ -223,11 +229,23 @@ public partial class MainWindow : Window
 
     private void StyleTile(Button tile, bool selected)
     {
-        tile.Background = (System.Windows.Media.Brush)FindResource(
-            selected ? "AccentSoftBrush" : "BackgroundBrush");
-        tile.BorderBrush = (System.Windows.Media.Brush)FindResource(
-            selected ? "AccentBrush" : "LineBrush");
         tile.BorderThickness = new Thickness(selected ? 2 : 1);
+        FadeBrush(tile, BackgroundProperty,
+            ((SolidColorBrush)FindResource(selected ? "AccentSoftBrush" : "BackgroundBrush")).Color);
+        FadeBrush(tile, BorderBrushProperty,
+            ((SolidColorBrush)FindResource(selected ? "AccentBrush" : "LineBrush")).Color);
+    }
+
+    /// <summary>Colour-fades a brush property instead of snapping it
+    /// (tile selection, Alpha 7). Starts from the current colour.</summary>
+    private static void FadeBrush(FrameworkElement element, DependencyProperty property, Color to)
+    {
+        var current = (element.GetValue(property) as SolidColorBrush)?.Color ?? to;
+        var brush = new SolidColorBrush(current);
+        element.SetValue(property, brush);
+        if (!Motion.Enabled || current == to) { brush.Color = to; return; }
+        brush.BeginAnimation(SolidColorBrush.ColorProperty,
+            new ColorAnimation(current, to, Motion.Standard) { EasingFunction = Motion.EaseOut });
     }
 
     private void OnModelTile(object sender, RoutedEventArgs e)
@@ -243,29 +261,65 @@ public partial class MainWindow : Window
             _settings.Model = tag == "Fast" ? ModelChoice.Fast : ModelChoice.Balanced;
             _settingsStore.Save(_settings);
         }
-        SyncModelUi();
-        // Explanation swaps in neatly (fade + slight rise, app language).
-        ModelExplainCard.Opacity = 0;
-        ModelExplainCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
-            TimeSpan.FromMilliseconds(180)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+        Motion.Pop((Button)sender);
+        // Explanation crossfades out, swaps, rises back in (Alpha 7).
+        if (!Motion.Enabled) { SyncModelUi(); return; }
+        Motion.FadeOut(ModelExplainCard, TimeSpan.FromMilliseconds(110), () =>
+        {
+            SyncModelUi();
+            Motion.FadeSlideIn(ModelExplainCard, dy: 8, duration: Motion.Standard);
+        });
+        // Tiles/artwork update immediately; only the card text waits
+        // for the fade so the swap itself is never seen mid-frame.
+        StyleTile(TileFast, _settings.Model == ModelChoice.Fast && _modelPreview is null);
+        StyleTile(TileBalanced, _settings.Model == ModelChoice.Balanced && _modelPreview is null);
+        StyleTile(TileWorld, _modelPreview == ModelChoice.World);
     }
 
     private bool _exportOpen;
     private void OnExportToggle(object sender, RoutedEventArgs e)
     {
         _exportOpen = !_exportOpen;
-        ExportChevron.Text = _exportOpen ? "  ▴" : "  ▾";
+        Motion.Rotate(ExportChevronRotate, _exportOpen ? 180 : 0);
         if (_exportOpen)
         {
             ExportGrid.Visibility = Visibility.Visible;
-            ExportGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
-                TimeSpan.FromMilliseconds(200)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+            ExportGrid.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var target = ExportGrid.DesiredSize.Height;
+            if (!Motion.Enabled)
+            {
+                ExportGrid.Height = double.NaN;
+                ExportGrid.Opacity = 1;
+                return;
+            }
+            ExportGrid.Height = 0;
+            var grow = new DoubleAnimation(0, target, Motion.Slow) { EasingFunction = Motion.EaseOut };
+            grow.Completed += (_, _) => { if (_exportOpen) ExportGrid.Height = double.NaN; };
+            ExportGrid.BeginAnimation(HeightProperty, grow);
+            Motion.FadeSlideIn(ExportGrid, dy: 6, duration: Motion.Slow);
+            // Format buttons stagger in, 30 ms apart, console style.
+            var buttons = ExportGrid.Children.OfType<Button>().ToList();
+            for (var i = 0; i < buttons.Count; i++)
+                Motion.FadeSlideIn(buttons[i], dy: 10, duration: Motion.Standard,
+                    begin: TimeSpan.FromMilliseconds(30 * i));
+        }
+        else if (!Motion.Enabled)
+        {
+            ExportGrid.Visibility = Visibility.Collapsed;
+            ExportGrid.Opacity = 0;
         }
         else
         {
-            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(140));
-            fade.Completed += (_, _) => { if (!_exportOpen) ExportGrid.Visibility = Visibility.Collapsed; };
-            ExportGrid.BeginAnimation(OpacityProperty, fade);
+            var shrink = new DoubleAnimation(ExportGrid.ActualHeight, 0,
+                TimeSpan.FromMilliseconds(220)) { EasingFunction = Motion.EaseInOut };
+            shrink.Completed += (_, _) =>
+            {
+                if (_exportOpen) return;
+                ExportGrid.Visibility = Visibility.Collapsed;
+                ExportGrid.Height = double.NaN;
+            };
+            ExportGrid.BeginAnimation(HeightProperty, shrink);
+            Motion.FadeOut(ExportGrid, TimeSpan.FromMilliseconds(180));
         }
     }
 
@@ -273,12 +327,12 @@ public partial class MainWindow : Window
     {
         if (_cts is not null)
         {
-            StatusLabel.Text = "Stop the current transcription before deleting a model.";
+            SetStatus("Stop the current transcription before deleting a model.");
             return;
         }
         _models.Delete(ModelCatalog.Fast);
         SyncModelUi();
-        StatusLabel.Text = "Fast model deleted. It will download again next time you use Fast.";
+        SetStatus("Fast model deleted. It will download again next time you use Fast.");
     }
 
 
@@ -335,7 +389,7 @@ public partial class MainWindow : Window
                 RestartUpdateButton.Visibility = Visibility.Collapsed;
             }
             if (quiet)
-                StatusLabel.Text = $"Update available: {latest.Version.DisplayName} — Settings, Updates.";
+                SetStatus($"Update available: {latest.Version.DisplayName} — Settings, Updates.");
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
         {
@@ -363,7 +417,11 @@ public partial class MainWindow : Window
         UpdateProgress.Value = 0;
         var progress = new Progress<double>(v =>
         {
-            UpdateProgress.Value = v;
+            if (Motion.Enabled)
+                UpdateProgress.BeginAnimation(RangeBase.ValueProperty,
+                    new DoubleAnimation(UpdateProgress.Value, v, Motion.Standard)
+                    { EasingFunction = Motion.EaseOut, FillBehavior = FillBehavior.HoldEnd });
+            else UpdateProgress.Value = v;
             UpdateStatusText.Text = $"Downloading {release.Version.DisplayName}… {v * 100:0}%";
         });
         try
@@ -531,54 +589,171 @@ public partial class MainWindow : Window
             MaxButton.ClearValue(BackgroundProperty);
     }
 
+    private string _currentPage = "Transcribe";
+    private static readonly string[] PageOrder =
+        { "Transcribe", "Edit", "Library", "Names", "Settings" };
+
+    private FrameworkElement PageElement(string page) => page switch
+    {
+        "Edit" => PageEdit,
+        "Library" => PageLibrary,
+        "Names" => PageNames,
+        "Settings" => PageSettings,
+        _ => PageTranscribe
+    };
+
     private void OnNav(object sender, RoutedEventArgs e)
     {
         var page = (string)((FrameworkElement)sender).Tag;
+        if (page == _currentPage) { Motion.Pop((Button)sender, 1.03); return; }
         if (page != "Edit") StopPlayback(close: false);
-        PageTranscribe.Visibility = page == "Transcribe" ? Visibility.Visible : Visibility.Collapsed;
-        PageEdit.Visibility = page == "Edit" ? Visibility.Visible : Visibility.Collapsed;
-        PageLibrary.Visibility = page == "Library" ? Visibility.Visible : Visibility.Collapsed;
-        PageNames.Visibility = page == "Names" ? Visibility.Visible : Visibility.Collapsed;
-        PageSettings.Visibility = page == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+        var outgoing = PageElement(_currentPage);
+        var incoming = PageElement(page);
+        var direction = Math.Sign(Array.IndexOf(PageOrder, page) -
+                                  Array.IndexOf(PageOrder, _currentPage));
+        _currentPage = page;
         if (page == "Library") RefreshLibrary();
         if (page == "Edit") RefreshEdit();
         SetActiveNav(page);
-        FrameworkElement shown = page switch
+        // True crossfade: outgoing fades/slides away while incoming
+        // rises in from the direction of travel (Alpha 7).
+        incoming.Visibility = Visibility.Visible;
+        Motion.FadeSlideIn(incoming, dx: 16 * direction, dy: 8, duration: Motion.Slow);
+        if (Motion.Enabled)
         {
-            "Edit" => PageEdit,
-            "Library" => PageLibrary,
-            "Names" => PageNames,
-            "Settings" => PageSettings,
-            _ => PageTranscribe
-        };
-        FadeSlideIn(shown);
+            var leave = new TranslateTransform(0, 0);
+            outgoing.RenderTransform = leave;
+            leave.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(0, -12 * direction, TimeSpan.FromMilliseconds(200))
+                { EasingFunction = Motion.EaseInOut, FillBehavior = FillBehavior.Stop });
+            Motion.FadeOut(outgoing, TimeSpan.FromMilliseconds(200), () =>
+            {
+                if (_currentPage != page || PageElement(_currentPage) != outgoing)
+                {
+                    outgoing.Visibility = Visibility.Collapsed;
+                    outgoing.Opacity = 1;
+                }
+            });
+        }
+        else
+        {
+            outgoing.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void SetActiveNav(string page)
     {
-        foreach (var (button, name) in new[]
-                 {
-                     (NavTranscribe, "Transcribe"), (NavEdit, "Edit"), (NavLibrary, "Library"),
-                     (NavNames, "Names"), (NavSettings, "Settings")
-                 })
+        var buttons = new[]
         {
+            (NavTranscribe, "Transcribe"), (NavEdit, "Edit"), (NavLibrary, "Library"),
+            (NavNames, "Names"), (NavSettings, "Settings")
+        };
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            var (button, name) = buttons[i];
             button.SetResourceReference(ForegroundProperty,
                 name == page ? "AccentBrush" : "MutedBrush");
             button.FontWeight = name == page ? FontWeights.SemiBold : FontWeights.Normal;
+            // Selection pill glides to the active item: 56px item + 4px
+            // of vertical margin per step.
+            if (name == page) Motion.GlideY(NavIndicatorMove, i * 60);
         }
     }
 
-    /// <summary>Cheap 180 ms fade + 6 px rise. Render-only, never blocks work.</summary>
-    private static void FadeSlideIn(FrameworkElement element)
+    // ===== Muse-style rail (Alpha 7): slim icons, sliding tooltips,
+    // expand/collapse 64 -> 220 with staggered labels, hover pill. =====
+
+    private void OnRailToggle(object sender, RoutedEventArgs e)
     {
-        element.Opacity = 1;
-        var slide = new TranslateTransform(0, 0);
-        element.RenderTransform = slide;
-        var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
-        element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
-            TimeSpan.FromMilliseconds(180)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0,
-            TimeSpan.FromMilliseconds(180)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        _settings.RailExpanded = !_settings.RailExpanded;
+        _settingsStore.Save(_settings);
+        ApplyRail(_settings.RailExpanded, animate: true);
+    }
+
+    private void ApplyRail(bool expanded, bool animate)
+    {
+        var labels = new[] { NavTranscribeLabel, NavEditLabel, NavLibraryLabel, NavNamesLabel, NavSettingsLabel };
+        var target = expanded ? 220.0 : 64.0;
+        Motion.Rotate(RailChevronRotate, expanded ? 180 : 0);
+        // Tooltips only earn their keep on the slim rail.
+        foreach (var b in new[] { NavTranscribe, NavEdit, NavLibrary, NavNames, NavSettings, RailToggleButton, ThemeToggleButton })
+            ToolTipService.SetIsEnabled(b, !expanded);
+        if (!animate || !Motion.Enabled)
+        {
+            RailBorder.BeginAnimation(WidthProperty, null);
+            RailBorder.Width = target;
+            foreach (var label in labels)
+            {
+                label.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+                label.Opacity = expanded ? 1 : 0;
+            }
+            RailWordmark.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            RailWordmark.Opacity = expanded ? 1 : 0;
+            return;
+        }
+        var width = new DoubleAnimation(RailBorder.ActualWidth, target, Motion.Slow)
+        {
+            EasingFunction = Motion.EaseInOut,
+        };
+        width.Completed += (_, _) => RailBorder.Width = target;
+        RailBorder.BeginAnimation(WidthProperty, width);
+        if (expanded)
+        {
+            RailWordmark.Visibility = Visibility.Visible;
+            Motion.FadeSlideIn(RailWordmark, dx: -8, dy: 0, duration: Motion.Standard,
+                begin: TimeSpan.FromMilliseconds(80));
+            for (var i = 0; i < labels.Length; i++)
+            {
+                labels[i].Visibility = Visibility.Visible;
+                Motion.FadeSlideIn(labels[i], dx: -10, dy: 0, duration: Motion.Standard,
+                    begin: TimeSpan.FromMilliseconds(60 + 40 * i));
+            }
+        }
+        else
+        {
+            Motion.FadeOut(RailWordmark, Motion.Fast,
+                () => RailWordmark.Visibility = Visibility.Collapsed);
+            foreach (var label in labels)
+                Motion.FadeOut(label, Motion.Fast,
+                    () => label.Visibility = Visibility.Collapsed);
+        }
+    }
+
+    private void OnNavHover(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        var index = Array.IndexOf(PageOrder, (string)((FrameworkElement)sender).Tag);
+        if (index < 0) return;
+        Motion.GlideY(NavHoverMove, index * 60, Motion.Standard);
+        Motion.FadeTo(NavHoverPill, 1, Motion.Fast);
+    }
+
+    private void OnNavHoverLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
+        Motion.FadeTo(NavHoverPill, 0, Motion.Standard);
+
+    /// <summary>Model tiles share the rail language: label slides up
+    /// on hover (lift + tooltip come from the button template/style).</summary>
+    private void OnTileHover(object sender, System.Windows.Input.MouseEventArgs e) =>
+        SlideTileLabel((Button)sender, -2);
+
+    private void OnTileHoverLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
+        SlideTileLabel((Button)sender, 0);
+
+    private void SlideTileLabel(Button tile, double to)
+    {
+        var label = tile.Name switch
+        {
+            "TileFast" => TileFastLabel,
+            "TileBalanced" => TileBalancedLabel,
+            _ => TileWorldLabel,
+        };
+        if (label.RenderTransform is not TranslateTransform move)
+        {
+            move = new TranslateTransform();
+            label.RenderTransform = move;
+        }
+        if (!Motion.Enabled) { move.Y = to; return; }
+        move.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(move.Y, to, Motion.Fast) { EasingFunction = Motion.EaseOut });
     }
 
     private void OnLogoChanged(object sender, RoutedEventArgs e)
@@ -594,7 +769,7 @@ public partial class MainWindow : Window
             .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(n => n.Trim()).Where(n => n.Length > 0).Distinct().ToList();
         _settingsStore.Save(_settings);
-        StatusLabel.Text = $"Saved {_settings.Names.Count} name(s).";
+        SetStatus($"Saved {_settings.Names.Count} name(s).");
     }
 
     private void RefreshLibrary()
@@ -682,7 +857,7 @@ public partial class MainWindow : Window
         }
         store.Clear();
         _editSignature = "";
-        StatusLabel.Text = "Saved transcript deleted — transcribing fresh.";
+        SetStatus("Saved transcript deleted — transcribing fresh.");
         StartTranscription(fresh: true);
     }
 
@@ -690,8 +865,8 @@ public partial class MainWindow : Window
     {
         if (_models.IsReady(model)) return _models.PathFor(model);
         var sizeMb = model.SizeBytes / 1_000_000;
-        StatusLabel.Text =
-            $"Downloading the {model.DisplayName} model once (about {sizeMb} MB). Then fully offline.";
+        SetStatus(
+            $"Downloading the {model.DisplayName} model once (about {sizeMb} MB). Then fully offline.");
         var download = new Progress<double>(p =>
         {
             SetProgress(p);
@@ -699,7 +874,7 @@ public partial class MainWindow : Window
         });
         void OnExtracting() => Dispatcher.Invoke(() =>
         {
-            StatusLabel.Text = "Download checked. Unpacking the Fast model…";
+            SetStatus("Download checked. Unpacking the Fast model…");
             ProgressLabel.Text = "Unpacking model…";
         });
         _models.StatusExtracting += OnExtracting;
@@ -723,6 +898,7 @@ public partial class MainWindow : Window
         AgainButton.IsEnabled = false;
         ChooseButton.IsEnabled = false;
         CancelButton.Visibility = Visibility.Visible;
+        StartShimmer();
         _rows.Clear();
         _sections.Clear();
         try
@@ -768,12 +944,12 @@ public partial class MainWindow : Window
                 modelPath = await EnsureModelAsync(model, ct);
             }
 
-            StatusLabel.Text = "Reading the file…";
+            SetStatus("Reading the file…");
             var decodeClock = Stopwatch.StartNew();
             var audio = await new AudioDecoder().DecodeAsync(_filePath, ct);
             decodeClock.Stop();
             if (audio.Duration > TimeSpan.FromMinutes(30))
-                StatusLabel.Text = $"Long file — sections will keep memory flat. Free limit is about 30 minutes per file in the release; {AppVersion.Display} lets you test longer.";
+                SetStatus($"Long file — sections will keep memory flat. Free limit is about 30 minutes per file in the release; {AppVersion.Display} lets you test longer.");
 
             var store = new JobStore(Path.Combine(App.DataDir, "jobs"), _filePath);
             // Only stamp job info for a brand-new job. Overwriting an
@@ -865,25 +1041,25 @@ public partial class MainWindow : Window
                         : fresh
                             ? " Transcribed fresh from scratch."
                             : "";
-            StatusLabel.Text = sections.Count == 0
+            SetStatus(sections.Count == 0
                 ? "No speech found in that file."
                 : $"Done in {FormatElapsed(clock.Elapsed)} — {sections.Count} section(s), " +
                   $"{speed:0.#}× realtime" +
                   (slowest.Index > 0
                       ? $", slowest section {slowest.Index} ({FormatElapsed(slowest.Elapsed)})"
                       : "") +
-                  ". Export on the right." + origin;
+                  ". Export on the right." + origin);
             ProgressLabel.Text = sections.Count == 0
                 ? ""
                 : $"Done in {FormatElapsed(clock.Elapsed)} · {sections.Count} of {sections.Count} sections";
         }
         catch (OperationCanceledException)
         {
-            StatusLabel.Text = "Stopped. Finished sections are saved — reopen the file to resume.";
+            SetStatus("Stopped. Finished sections are saved — reopen the file to resume.");
         }
         catch (Exception ex)
         {
-            StatusLabel.Text = "Something went wrong: " + ex.Message;
+            SetStatus("Something went wrong: " + ex.Message);
         }
         finally
         {
@@ -893,20 +1069,55 @@ public partial class MainWindow : Window
             AgainButton.IsEnabled = _filePath is not null;
             ChooseButton.IsEnabled = true;
             CancelButton.Visibility = Visibility.Collapsed;
+            StopShimmer();
         }
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => _cts?.Cancel();
+
+    /// <summary>Status line swaps with a fade/rise (Alpha 7).</summary>
+    private void SetStatus(string text) => Motion.SwapText(StatusLabel, text);
+
+    private Storyboard? _shimmer;
+    private void StartShimmer()
+    {
+        if (!Motion.Enabled) return;
+        ProgressShimmer.Opacity = 1;
+        var sweep = new DoubleAnimation(-140, Math.Max(Progress.ActualWidth, 400),
+            TimeSpan.FromMilliseconds(1400))
+        {
+            EasingFunction = Motion.EaseInOut,
+            RepeatBehavior = RepeatBehavior.Forever,
+        };
+        _shimmer = new Storyboard();
+        Storyboard.SetTarget(sweep, ProgressShimmerMove);
+        Storyboard.SetTargetProperty(sweep, new PropertyPath(TranslateTransform.XProperty));
+        _shimmer.Children.Add(sweep);
+        _shimmer.Begin();
+    }
+
+    private void StopShimmer()
+    {
+        _shimmer?.Stop();
+        _shimmer = null;
+        Motion.FadeTo(ProgressShimmer, 0, Motion.Fast);
+    }
 
     /// <summary>Glides the progress bar to its new value (220 ms ease-out)
     /// instead of jumping section to section.</summary>
     private void SetProgress(double target)
     {
         target = Math.Clamp(target, 0, 1);
+        if (!Motion.Enabled)
+        {
+            Progress.BeginAnimation(RangeBase.ValueProperty, null);
+            Progress.Value = target;
+            return;
+        }
         Progress.BeginAnimation(RangeBase.ValueProperty,
-            new DoubleAnimation(Progress.Value, target, TimeSpan.FromMilliseconds(220))
+            new DoubleAnimation(Progress.Value, target, Motion.Slow)
             {
-                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                EasingFunction = Motion.EaseOut,
                 FillBehavior = FillBehavior.HoldEnd
             });
     }
@@ -920,14 +1131,7 @@ public partial class MainWindow : Window
             if (TranscriptList.ItemContainerGenerator.ContainerFromIndex(index)
                     is not FrameworkElement row)
                 return;
-            row.Opacity = 1;
-            var slide = new TranslateTransform(0, 0);
-            row.RenderTransform = slide;
-            var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
-            row.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
-                TimeSpan.FromMilliseconds(220)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0,
-                TimeSpan.FromMilliseconds(220)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+            Motion.FadeSlideIn(row, dy: 10, duration: Motion.Standard);
         });
     }
 
@@ -1094,7 +1298,7 @@ public partial class MainWindow : Window
             var note = "Learned name" + (learned.Count > 1 ? "s" : "") +
                        ": " + string.Join(", ", learned);
             EditStatus.Text = note + " — added to Names.";
-            StatusLabel.Text = note + ".";
+            SetStatus(note + ".");
         }
         else
         {
@@ -1308,7 +1512,7 @@ public partial class MainWindow : Window
     private void OnExport(object sender, RoutedEventArgs e)
     {
         SavePendingEdits(); // export always carries the latest fix
-        if (_sections.Count == 0) { StatusLabel.Text = "Nothing to export yet."; return; }
+        if (_sections.Count == 0) { SetStatus("Nothing to export yet."); return; }
         var ext = (string)((Button)sender).Tag;
         var title = Path.GetFileNameWithoutExtension(_filePath ?? "transcript");
         var (filter, bytes) = ext switch
@@ -1325,7 +1529,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() == true)
         {
             File.WriteAllBytes(dialog.FileName, bytes);
-            StatusLabel.Text = "Saved " + Path.GetFileName(dialog.FileName);
+            SetStatus("Saved " + Path.GetFileName(dialog.FileName));
         }
         static byte[] Utf8(string s) => System.Text.Encoding.UTF8.GetBytes(s);
     }
@@ -1333,8 +1537,8 @@ public partial class MainWindow : Window
     private void OnCopy(object sender, RoutedEventArgs e)
     {
         SavePendingEdits();
-        if (_sections.Count == 0) { StatusLabel.Text = "Nothing to copy yet."; return; }
+        if (_sections.Count == 0) { SetStatus("Nothing to copy yet."); return; }
         Clipboard.SetText(Stitcher.StitchAll(_sections));
-        StatusLabel.Text = "Copied.";
+        SetStatus("Copied.");
     }
 }
