@@ -13,4 +13,6 @@
     <SolidColorBrush x:Key="HoverBrush" Color="#26313D"/>
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3A4654"/>
     <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#54657A"/>
+    <SolidColorBrush x:Key="CloseHoverBrush" Color="#E81123"/>
+    <SolidColorBrush x:Key="OnCloseHoverBrush" Color="#FFFFFF"/>
 </ResourceDictionary>

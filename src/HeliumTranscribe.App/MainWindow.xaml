@@ -6,7 +6,47 @@
         Foreground="{DynamicResource InkBrush}"
         FontFamily="Segoe UI" AllowDrop="True"
         Drop="OnDrop" DragOver="OnDragOver">
+    <!-- Custom title bar (Halo, 2026-12-31): the OS caption stayed light in
+         Dark theme. WindowChrome keeps native drag, double-click maximise,
+         resize borders and snap; the bar itself is ours and themed.
+         CaptionHeight matches the 40px title row below. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6"
+                      GlassFrameThickness="0" CornerRadius="0"
+                      UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Title bar: same BackgroundBrush as the app, hairline below,
+             logo mark + title left, equal 46x40 caption buttons right. -->
+        <Border Grid.Row="0" Background="{DynamicResource BackgroundBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <ContentControl x:Name="TitleLogoHost" VerticalAlignment="Center"/>
+                    <TextBlock Text="Helium Transcribe" Margin="8,0,0,0" VerticalAlignment="Center"
+                               FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource InkBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Button x:Name="MinButton" Content="&#xE921;" Style="{StaticResource CaptionButton}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="OnMinimize" ToolTip="Minimise"/>
+                    <Button x:Name="MaxButton" Content="&#xE922;" Style="{StaticResource CaptionButton}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="OnMaximizeRestore" ToolTip="Maximise"/>
+                    <Button x:Name="CloseButton" Content="&#xE8BB;" Style="{StaticResource CloseCaptionButton}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="OnClose" ToolTip="Close"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="88"/>
             <ColumnDefinition Width="*"/>
@@ -324,5 +364,6 @@
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
+            </Grid>
     </Grid>
 </Window>

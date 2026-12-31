@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using HeliumTranscribe.App.Services;
@@ -95,6 +96,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         _settings = _settingsStore.Load();
         ThemeManager.Apply(_settings.Theme);
+        WindowChromeTheme.Apply(this, _settings.Theme);
+        SourceInitialized += OnSourceInitialized;
+        StateChanged += (_, _) => SyncCaptionUi();
         SyncThemeUi();
         TranscriptList.ItemsSource = _rows;
         EditList.ItemsSource = _editRows;
@@ -143,7 +147,7 @@ public partial class MainWindow : Window
         _settings.Theme = theme;
         _settingsStore.Save(_settings);
         SyncThemeUi();
-        if (_themeFading) { ThemeManager.Apply(theme); return; }
+        if (_themeFading) { ThemeManager.Apply(theme); WindowChromeTheme.Apply(this, theme); return; }
         _themeFading = true;
         var fadeOut = new DoubleAnimation(0.55, TimeSpan.FromMilliseconds(90))
         {
@@ -152,6 +156,7 @@ public partial class MainWindow : Window
         fadeOut.Completed += (_, _) =>
         {
             ThemeManager.Apply(theme);
+            WindowChromeTheme.Apply(this, theme);
             var fadeIn = new DoubleAnimation(1, TimeSpan.FromMilliseconds(200))
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
@@ -163,7 +168,100 @@ public partial class MainWindow : Window
         RootGrid.BeginAnimation(OpacityProperty, fadeOut);
     }
 
-    private void ApplyLogo() => LogoHost.Content = LogoFactory.Create(_settings.Logo, 54);
+    private void ApplyLogo()
+    {
+        LogoHost.Content = LogoFactory.Create(_settings.Logo, 54);
+        TitleLogoHost.Content = LogoFactory.Create(_settings.Logo, 24);
+    }
+
+    // ===== Custom title bar (Halo, 2026-12-31): themed bar, native behaviour =====
+
+    private void OnMinimize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState.Minimized;
+
+    private void OnMaximizeRestore(object sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+
+    private void SyncCaptionUi()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        // MDL2: E922 maximise, E923 restore.
+        MaxButton.Content = maximized ? "\uE923" : "\uE922";
+        MaxButton.ToolTip = maximized ? "Restore" : "Maximise";
+        // A maximised WindowChrome window overhangs the screen by its resize
+        // border; inset the content by the same 6px so nothing is clipped.
+        RootGrid.Margin = maximized ? new Thickness(6) : new Thickness(0);
+    }
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        SyncCaptionUi();
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+            source.AddHook(WndProc);
+    }
+
+    // Windows 11 snap layouts: hovering the maximise button must report
+    // HTMAXBUTTON for the snap flyout to appear. The button then receives
+    // non-client mouse messages instead of Click, so toggle on NC button-up
+    // and paint the hover ourselves. Everywhere else the hook stays silent
+    // and normal WPF input (drag, double-click maximise, Alt+F4) applies.
+    private const int WmNcHitTest = 0x0084;
+    private const int WmNcMouseMove = 0x00A0;
+    private const int WmNcMouseLeave = 0x02A2;
+    private const int WmNcLButtonDown = 0x00A1;
+    private const int WmNcLButtonUp = 0x00A2;
+    private const int HtMaxButton = 9;
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        switch (msg)
+        {
+            case WmNcHitTest when IsOverMaxButton(lParam):
+                handled = true;
+                return new IntPtr(HtMaxButton);
+            case WmNcMouseMove:
+                SetMaxButtonHover(wParam.ToInt32() == HtMaxButton);
+                break;
+            case WmNcMouseLeave:
+                SetMaxButtonHover(false);
+                break;
+            case WmNcLButtonDown when wParam.ToInt32() == HtMaxButton:
+                handled = true;
+                break;
+            case WmNcLButtonUp when wParam.ToInt32() == HtMaxButton:
+                handled = true;
+                SetMaxButtonHover(false);
+                ToggleMaximize();
+                break;
+        }
+        return IntPtr.Zero;
+    }
+
+    private bool IsOverMaxButton(IntPtr lParam)
+    {
+        if (!MaxButton.IsVisible) return false;
+        // lParam packs signed screen coordinates (physical pixels).
+        var x = (short)(lParam.ToInt64() & 0xFFFF);
+        var y = (short)((lParam.ToInt64() >> 16) & 0xFFFF);
+        var topLeft = MaxButton.PointToScreen(new Point(0, 0));
+        var bottomRight = MaxButton.PointToScreen(
+            new Point(MaxButton.ActualWidth, MaxButton.ActualHeight));
+        return x >= topLeft.X && x < bottomRight.X && y >= topLeft.Y && y < bottomRight.Y;
+    }
+
+    private void SetMaxButtonHover(bool hover)
+    {
+        if (hover)
+            MaxButton.Background = (Brush)FindResource("HoverBrush");
+        else
+            MaxButton.ClearValue(BackgroundProperty);
+    }
 
     private void OnNav(object sender, RoutedEventArgs e)
     {
