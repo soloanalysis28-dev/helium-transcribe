@@ -468,11 +468,12 @@ public partial class MainWindow : Window
         var saved = store.LoadSections();
         if (saved.Values.Any(s => s.Edited))
         {
-            var answer = MessageBox.Show(
-                "Transcribe again deletes the saved transcript for this file, " +
-                "including sections you edited by hand. Continue?",
-                "Transcribe again", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-            if (answer != MessageBoxResult.Yes) return;
+            var confirmed = ThemedDialog.Show(this, _settings.Theme,
+                "Transcribe again",
+                "This deletes the saved transcript for this file, " +
+                "including sections you edited by hand.",
+                "Transcribe again", "Keep my edits");
+            if (!confirmed) return;
         }
         store.Clear();
         _editSignature = "";
@@ -527,12 +528,13 @@ public partial class MainWindow : Window
                 var freeGb = FreePhysicalMemoryBytes() / 1_000_000_000.0;
                 if (freeGb < 4)
                 {
-                    var answer = MessageBox.Show(
+                    var useFast = ThemedDialog.Show(this, _settings.Theme,
+                        "Fast needs more memory",
                         $"Fast (Parakeet) needs about 2–3.5 GB of free memory while it runs, " +
-                        $"and this laptop has about {freeGb:0.0} GB free right now. It may run " +
-                        "slowly or fail. Continue with Fast anyway? Choose No to use Balanced instead.",
-                        "Fast needs more memory", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                    if (answer != MessageBoxResult.Yes)
+                        $"and this laptop has about {freeGb:0.0} GB free right now. " +
+                        "It may run slowly or fail.",
+                        "Continue with Fast", "Use Balanced");
+                    if (!useFast)
                     {
                         model = ModelCatalog.Balanced;
                         _settings.Model = ModelChoice.Balanced;
@@ -549,11 +551,11 @@ public partial class MainWindow : Window
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) when (model.Choice == ModelChoice.Fast)
             {
-                var answer = MessageBox.Show(
-                    $"The Fast model could not be prepared: {ex.Message}\n\n" +
-                    "Use the Balanced model for this file instead?",
-                    "Fast model unavailable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                if (answer != MessageBoxResult.Yes) throw;
+                var useBalanced = ThemedDialog.Show(this, _settings.Theme,
+                    "Fast model unavailable",
+                    $"The Fast model could not be prepared: {ex.Message}",
+                    "Use Balanced", "Cancel");
+                if (!useBalanced) throw;
                 model = ModelCatalog.Balanced;
                 _settings.Model = ModelChoice.Balanced;
                 _settingsStore.Save(_settings);
