@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -28,6 +31,25 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HeliumTranscribe-Alpha4-win-x64
+          name: HeliumTranscribe-Alpha5-win-x64
           path: publish
           retention-days: 14
+      - name: Zip + checksum for in-app updater
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path src/HeliumTranscribe.Core/AppVersion.cs -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
+          $alpha = ($ver -split 'alpha\.')[1]
+          $zip = "HeliumTranscribe-Alpha$alpha-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File "$zip.sha256" -Encoding ascii
+          "TAG=v$ver" >> $env:GITHUB_ENV
+          "ZIP=$zip" >> $env:GITHUB_ENV
+      - name: Publish prerelease (update feed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release view $env:TAG 2>$null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG $env:ZIP "$env:ZIP.sha256" --clobber }
+          else { gh release create $env:TAG $env:ZIP "$env:ZIP.sha256" --prerelease --title "Helium Transcribe $env:TAG" --notes "Alpha build. Update in-app: Settings, Updates." }
