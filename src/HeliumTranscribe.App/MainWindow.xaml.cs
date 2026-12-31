@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using HeliumTranscribe.App.Services;
 using HeliumTranscribe.Core;
 using Microsoft.Win32;
@@ -152,10 +154,21 @@ public partial class MainWindow : Window
 
             using var engine = new WhisperEngine(modelPath, _settings.Language);
             var runner = new TranscriptionRunner(engine);
+
+            // Live elapsed counter (Halo's ask, 2026-12-31, after a 7-minute
+            // file finished in about 30 s): "Section 12 of 20 · 18s", then
+            // "Done in 30s" with the realtime multiple.
+            var clock = Stopwatch.StartNew();
+            var lastLabel = "Transcribing…";
+            var ticker = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            ticker.Tick += (_, _) =>
+                ProgressLabel.Text = $"{lastLabel} · {FormatElapsed(clock.Elapsed)}";
+            ticker.Start();
             var progress = new Progress<TranscribeProgress>(p =>
             {
                 Progress.Value = p.SectionTotal == 0 ? 0 : (double)p.SectionDone / p.SectionTotal;
-                ProgressLabel.Text = p.Label;
+                lastLabel = p.Label;
+                ProgressLabel.Text = $"{p.Label} · {FormatElapsed(clock.Elapsed)}";
                 if (p.Latest is { } latest && latest.Text.Length > 0 &&
                     _sections.All(s => s.Index != latest.Index))
                 {
@@ -166,14 +179,28 @@ public partial class MainWindow : Window
             });
 
             // Heavy work off the UI thread: the window stays smooth.
-            var sections = await Task.Run(
-                () => runner.RunAsync(audio, store, _settings.Names, progress, ct), ct);
+            IReadOnlyList<TranscriptSection> sections;
+            try
+            {
+                sections = await Task.Run(
+                    () => runner.RunAsync(audio, store, _settings.Names, progress, ct), ct);
+            }
+            finally
+            {
+                ticker.Stop();
+                clock.Stop();
+            }
             _sections.Clear();
             _sections.AddRange(sections.Where(s => s.Text.Length > 0));
+            var speed = clock.Elapsed.TotalSeconds > 0
+                ? audio.Duration.TotalSeconds / clock.Elapsed.TotalSeconds : 0;
             StatusLabel.Text = sections.Count == 0
                 ? "No speech found in that file."
-                : $"Done — {sections.Count} section(s). Export on the right.";
-            ProgressLabel.Text = sections.Count == 0 ? "" : $"Done · {sections.Count} of {sections.Count} sections";
+                : $"Done in {FormatElapsed(clock.Elapsed)} — {sections.Count} section(s), " +
+                  $"{speed:0.#}× realtime. Export on the right.";
+            ProgressLabel.Text = sections.Count == 0
+                ? ""
+                : $"Done in {FormatElapsed(clock.Elapsed)} · {sections.Count} of {sections.Count} sections";
         }
         catch (OperationCanceledException)
         {
@@ -194,6 +221,11 @@ public partial class MainWindow : Window
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => _cts?.Cancel();
+
+    private static string FormatElapsed(TimeSpan t) =>
+        t.TotalMinutes >= 1
+            ? $"{(int)t.TotalMinutes}m {t.Seconds:00}s"
+            : $"{t.TotalSeconds:0}s";
 
     private void OnExportTxt(object sender, RoutedEventArgs e) => Export("txt", Exporters.ToTxt(_sections));
     private void OnExportSrt(object sender, RoutedEventArgs e) => Export("srt", Exporters.ToSrt(_sections));
