@@ -1,0 +1,16 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Dark theme: calm dark studio (the Midnight mockup), teal-blue accent.
+         Same keys as Light.xaml; ThemeManager swaps this whole dictionary live. -->
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#14181D"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#1D232B"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#E8EBEF"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#94A0AE"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#2C3540"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#2FB3A6"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#1E3A3E"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#0B1512"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#26313D"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3A4654"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#54657A"/>
+</ResourceDictionary>

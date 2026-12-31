@@ -176,6 +176,17 @@ public class StoreTests : IDisposable
         Assert.Equal(LogoChoice.A, reloaded.Logo);
         Assert.Contains("Thandiwe", reloaded.Names);
     }
+
+    [Fact]
+    public void Settings_DefaultThemeIsLight_AndPersists()
+    {
+        var store = new SettingsStore(_dir);
+        Assert.Equal(ThemeChoice.Light, store.Load().Theme);
+        var settings = store.Load();
+        settings.Theme = ThemeChoice.Dark;
+        store.Save(settings);
+        Assert.Equal(ThemeChoice.Dark, new SettingsStore(_dir).Load().Theme);
+    }
 }
 
 public class RunnerTests : IDisposable

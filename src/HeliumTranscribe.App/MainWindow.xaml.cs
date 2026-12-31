@@ -2,6 +2,10 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using HeliumTranscribe.App.Services;
 using HeliumTranscribe.Core;
@@ -18,6 +22,11 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _cts;
     private readonly ObservableCollection<SectionRow> _rows = new();
     private readonly List<TranscriptSection> _sections = new();
+    private bool _initializing = true;
+    private bool _syncingTheme;
+    private bool _themeFading;
+    private bool _scrollQueued;
+    private ScrollViewer? _transcriptScroll;
 
     public sealed record SectionRow(string Stamp, string Text);
 
@@ -25,6 +34,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _settings = _settingsStore.Load();
+        ThemeManager.Apply(_settings.Theme);
+        SyncThemeUi();
         TranscriptList.ItemsSource = _rows;
         LogoPreviewD.Content = LogoFactory.Create(LogoChoice.D, 110);
         LogoPreviewA.Content = LogoFactory.Create(LogoChoice.A, 110);
@@ -39,6 +50,54 @@ public partial class MainWindow : Window
             "Fast model (Alpha 2): NVIDIA Parakeet, CC BY 4.0 — credit to NVIDIA.\n" +
             "Audio: NAudio (MIT). Full notices ship with the app in THIRD-PARTY-NOTICES.md.";
         RefreshLibrary();
+        SetActiveNav("Transcribe");
+        _initializing = false;
+    }
+
+    // ===== Theme (Halo, 2026-12-31): live swap, persisted, gentle crossfade =====
+
+    private void SyncThemeUi()
+    {
+        _syncingTheme = true;
+        ThemeRadioLight.IsChecked = _settings.Theme == ThemeChoice.Light;
+        ThemeRadioDark.IsChecked = _settings.Theme == ThemeChoice.Dark;
+        ThemeToggleButton.Content = _settings.Theme == ThemeChoice.Dark ? "☀" : "☾";
+        _syncingTheme = false;
+    }
+
+    private void OnThemeChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing || _syncingTheme) return;
+        SetTheme(ThemeRadioDark.IsChecked == true ? ThemeChoice.Dark : ThemeChoice.Light);
+    }
+
+    private void OnThemeToggle(object sender, RoutedEventArgs e) =>
+        SetTheme(_settings.Theme == ThemeChoice.Dark ? ThemeChoice.Light : ThemeChoice.Dark);
+
+    private void SetTheme(ThemeChoice theme)
+    {
+        if (theme == _settings.Theme) { SyncThemeUi(); return; }
+        _settings.Theme = theme;
+        _settingsStore.Save(_settings);
+        SyncThemeUi();
+        if (_themeFading) { ThemeManager.Apply(theme); return; }
+        _themeFading = true;
+        var fadeOut = new DoubleAnimation(0.55, TimeSpan.FromMilliseconds(90))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            ThemeManager.Apply(theme);
+            var fadeIn = new DoubleAnimation(1, TimeSpan.FromMilliseconds(200))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            fadeIn.Completed += (_, _) => { RootGrid.Opacity = 1; _themeFading = false; };
+            RootGrid.BeginAnimation(OpacityProperty, fadeIn);
+        };
+        RootGrid.BeginAnimation(OpacityProperty, fadeOut);
     }
 
     private void ApplyLogo() => LogoHost.Content = LogoFactory.Create(_settings.Logo, 54);
@@ -51,6 +110,42 @@ public partial class MainWindow : Window
         PageNames.Visibility = page == "Names" ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = page == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "Library") RefreshLibrary();
+        SetActiveNav(page);
+        FrameworkElement shown = page switch
+        {
+            "Library" => PageLibrary,
+            "Names" => PageNames,
+            "Settings" => PageSettings,
+            _ => PageTranscribe
+        };
+        FadeSlideIn(shown);
+    }
+
+    private void SetActiveNav(string page)
+    {
+        foreach (var (button, name) in new[]
+                 {
+                     (NavTranscribe, "Transcribe"), (NavLibrary, "Library"),
+                     (NavNames, "Names"), (NavSettings, "Settings")
+                 })
+        {
+            button.SetResourceReference(ForegroundProperty,
+                name == page ? "AccentBrush" : "MutedBrush");
+            button.FontWeight = name == page ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+    }
+
+    /// <summary>Cheap 180 ms fade + 6 px rise. Render-only, never blocks work.</summary>
+    private static void FadeSlideIn(FrameworkElement element)
+    {
+        element.Opacity = 1;
+        var slide = new TranslateTransform(0, 0);
+        element.RenderTransform = slide;
+        var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+        element.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
+            TimeSpan.FromMilliseconds(180)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0,
+            TimeSpan.FromMilliseconds(180)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
     }
 
     private void OnLogoChanged(object sender, RoutedEventArgs e)
@@ -114,6 +209,7 @@ public partial class MainWindow : Window
         StartButton.IsEnabled = true;
         _rows.Clear();
         _sections.Clear();
+        Progress.BeginAnimation(RangeBase.ValueProperty, null);
         Progress.Value = 0;
         ProgressLabel.Text = "";
     }
@@ -136,7 +232,7 @@ public partial class MainWindow : Window
                 StatusLabel.Text = "One-time download: Balanced model (about 190 MB). After this, fully offline.";
                 var download = new Progress<double>(p =>
                 {
-                    Progress.Value = p;
+                    SetProgress(p);
                     ProgressLabel.Text = $"Downloading model… {p:P0}";
                 });
                 await _models.EnsureAsync(model, download, ct);
@@ -166,7 +262,7 @@ public partial class MainWindow : Window
             ticker.Start();
             var progress = new Progress<TranscribeProgress>(p =>
             {
-                Progress.Value = p.SectionTotal == 0 ? 0 : (double)p.SectionDone / p.SectionTotal;
+                SetProgress(p.SectionTotal == 0 ? 0 : (double)p.SectionDone / p.SectionTotal);
                 lastLabel = p.Label;
                 ProgressLabel.Text = $"{p.Label} · {FormatElapsed(clock.Elapsed)}";
                 if (p.Latest is { } latest && latest.Text.Length > 0 &&
@@ -174,7 +270,8 @@ public partial class MainWindow : Window
                 {
                     _sections.Add(latest);
                     _rows.Add(new SectionRow(Exporters.Stamp(latest.Start), latest.Text));
-                    TranscriptScroll.ScrollToEnd();
+                    AnimateNewRow(_rows.Count - 1);
+                    QueueAutoScroll();
                 }
             });
 
@@ -221,6 +318,70 @@ public partial class MainWindow : Window
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => _cts?.Cancel();
+
+    /// <summary>Glides the progress bar to its new value (220 ms ease-out)
+    /// instead of jumping section to section.</summary>
+    private void SetProgress(double target)
+    {
+        target = Math.Clamp(target, 0, 1);
+        Progress.BeginAnimation(RangeBase.ValueProperty,
+            new DoubleAnimation(Progress.Value, target, TimeSpan.FromMilliseconds(220))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.HoldEnd
+            });
+    }
+
+    /// <summary>Fades/slides just the newly appended transcript row in.
+    /// Runs at Background priority so it never delays transcription.</summary>
+    private void AnimateNewRow(int index)
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (TranscriptList.ItemContainerGenerator.ContainerFromIndex(index)
+                    is not FrameworkElement row)
+                return;
+            row.Opacity = 1;
+            var slide = new TranslateTransform(0, 0);
+            row.RenderTransform = slide;
+            var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+            row.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
+                TimeSpan.FromMilliseconds(220)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0,
+                TimeSpan.FromMilliseconds(220)) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        });
+    }
+
+    /// <summary>Auto-scrolls to the newest section only if the reader is
+    /// already near the bottom, coalesced to one scroll per layout pass —
+    /// no forced measure on every section, and no yanking the view away
+    /// from someone reading earlier text.</summary>
+    private void QueueAutoScroll()
+    {
+        if (_scrollQueued) return;
+        _transcriptScroll ??= FindScrollViewer(TranscriptList);
+        if (_transcriptScroll is null) return;
+        var nearBottom = _transcriptScroll.VerticalOffset >=
+            _transcriptScroll.ExtentHeight - _transcriptScroll.ViewportHeight - 90;
+        if (!nearBottom) return;
+        _scrollQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _scrollQueued = false;
+            _transcriptScroll?.ScrollToEnd();
+        });
+    }
+
+    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer viewer) return viewer;
+            if (FindScrollViewer(child) is { } found) return found;
+        }
+        return null;
+    }
 
     private static string FormatElapsed(TimeSpan t) =>
         t.TotalMinutes >= 1

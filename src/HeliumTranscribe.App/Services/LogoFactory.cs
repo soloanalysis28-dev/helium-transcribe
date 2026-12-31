@@ -32,7 +32,8 @@ public static class LogoFactory
                 new GradientStop(Color.FromRgb(0xC9, 0x4E, 0x2C), 1),
             }
         };
-        var dark = new SolidColorBrush(Color.FromRgb(0x26, 0x22, 0x1D));
+        // Mic + stand follow the theme ink colour so the logo stays visible
+        // on dark surfaces too; balloon/waves are brand colours on both.
         var blue = new SolidColorBrush(Color.FromRgb(0x3B, 0x6F, 0xE0));
         var coralDark = new SolidColorBrush(Color.FromRgb(0xC9, 0x4E, 0x2C));
 
@@ -75,14 +76,14 @@ public static class LogoFactory
         var mic = new Border
         {
             Width = 7.8 * scale, Height = 13.4 * scale,
-            CornerRadius = new CornerRadius(3.9 * scale),
-            Background = dark
+            CornerRadius = new CornerRadius(3.9 * scale)
         };
+        mic.SetResourceReference(Border.BackgroundProperty, "InkBrush");
         Canvas.SetLeft(mic, 40 * scale);
         Canvas.SetTop(mic, 10.6 * scale);
         canvas.Children.Add(mic);
-        AddStroke(canvas, scale, "M37.2,19.2 A6.6,6.6 0 0 0 50.4,19.2", dark, 2.2);
-        AddStroke(canvas, scale, "M43.9,26.2 L43.9,31 M39.3,32.6 L48.5,32.6", dark, 2.2);
+        AddStrokeThemed(canvas, scale, "M37.2,19.2 A6.6,6.6 0 0 0 50.4,19.2", 2.2);
+        AddStrokeThemed(canvas, scale, "M43.9,26.2 L43.9,31 M39.3,32.6 L48.5,32.6", 2.2);
         AddStroke(canvas, scale, "M47.5,7.5 A11.5,11.5 0 0 1 52.1,17.9", blue, 2.1);
         AddStroke(canvas, scale, "M51,4.6 A15.5,15.5 0 0 1 57.2,19.2", blue, 2.1);
         return canvas;
@@ -94,6 +95,19 @@ public static class LogoFactory
             Data = Geometry.Parse(data), Fill = fill,
             RenderTransform = new ScaleTransform(scale, scale)
         });
+
+    private static void AddStrokeThemed(Canvas canvas, double scale, string data, double thickness)
+    {
+        var path = new Path
+        {
+            Data = Geometry.Parse(data),
+            StrokeThickness = thickness * scale,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            RenderTransform = new ScaleTransform(scale, scale)
+        };
+        path.SetResourceReference(Shape.StrokeProperty, "InkBrush");
+        canvas.Children.Add(path);
+    }
 
     private static void AddStroke(Canvas canvas, double scale, string data, Brush brush, double thickness) =>
         canvas.Children.Add(new Path

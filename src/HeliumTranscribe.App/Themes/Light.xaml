@@ -1,0 +1,16 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Light theme: the Rail look (Halo's default). Same keys as Dark.xaml;
+         ThemeManager swaps this whole dictionary live. -->
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#FBFAF7"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#26221D"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#8A8478"/>
+    <SolidColorBrush x:Key="LineBrush" Color="#E7E1D6"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#3B6FE0"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E3EBFC"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#E3EBFC"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#CFC8BA"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#A89F8D"/>
+</ResourceDictionary>

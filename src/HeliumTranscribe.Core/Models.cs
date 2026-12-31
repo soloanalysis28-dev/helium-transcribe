@@ -3,6 +3,10 @@ namespace HeliumTranscribe.Core;
 /// <summary>Which official logo the user picked. D (Halo's sketch) is the default.</summary>
 public enum LogoChoice { D, A }
 
+/// <summary>App colour theme. Light is the Rail look and the default;
+/// Dark is the calm dark-studio (Midnight) look. Halo's ask, 2026-12-31.</summary>
+public enum ThemeChoice { Light, Dark }
+
 /// <summary>Fast = Parakeet (Pro, Alpha 2). Balanced = Whisper Small (free, works in Alpha 1).
 /// World = Whisper Turbo (Pro, later).</summary>
 public enum ModelChoice { Fast, Balanced, World }

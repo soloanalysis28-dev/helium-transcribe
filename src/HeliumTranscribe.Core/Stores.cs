@@ -37,6 +37,7 @@ internal static class AtomicJson
 public sealed class AppSettings
 {
     public LogoChoice Logo { get; set; } = LogoChoice.D;
+    public ThemeChoice Theme { get; set; } = ThemeChoice.Light;
     public ModelChoice Model { get; set; } = ModelChoice.Balanced;
     public string Language { get; set; } = "auto";
     public List<string> Names { get; set; } = new();
