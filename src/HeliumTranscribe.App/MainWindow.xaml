@@ -57,17 +57,18 @@
              hover tooltips slide in beside icons, toggle expands
              64 -> 220 revealing labels staggered, hover + selection
              pills glide. -->
-        <Border x:Name="RailBorder" Grid.Column="0" Width="64" ClipToBounds="True"
+        <Border x:Name="RailBorder" Grid.Column="0" Width="88" ClipToBounds="True"
                 Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="0,16,0,8">
                     <ContentControl x:Name="LogoHost" HorizontalAlignment="Center" MouseEnter="OnLogoHover" ToolTip="Helium Transcribe" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"/>
-                    <TextBlock x:Name="RailWordmark" Text="Helium Transcribe" HorizontalAlignment="Center"
+                    <TextBlock x:Name="RailWordmark" Text="Helium" HorizontalAlignment="Center"
                                FontWeight="SemiBold" FontSize="14" LineHeight="20"
-                               Foreground="{DynamicResource InkBrush}" Margin="0,8,0,0"
-                               Opacity="0" Visibility="Collapsed"/>
+                               Foreground="{DynamicResource InkBrush}" Margin="0,6,0,0"/>
+                    <TextBlock Text="Transcribe" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
+                               Foreground="{DynamicResource MutedBrush}"/>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="12,0,12,16">
+                <StackPanel DockPanel.Dock="Bottom" Margin="8,0,8,14">
                     <Button x:Name="ThemeToggleButton" Content="☾" Style="{DynamicResource IconButton}"
                             HorizontalAlignment="Center" Margin="0,0,0,12" Click="OnThemeToggle"
                             ToolTip="Switch dark / light theme" ToolTipService.Placement="Right"
@@ -76,18 +77,18 @@
                         <StackPanel>
                             <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="12" LineHeight="16"
                                        Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock Text="Alpha 8" HorizontalAlignment="Center" FontSize="10" LineHeight="14"
+                            <TextBlock Text="Alpha 9" HorizontalAlignment="Center" FontSize="10" LineHeight="14"
                                        Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
                 <Grid Margin="0,16,0,0" VerticalAlignment="Top">
-                    <Border x:Name="NavHoverPill" Height="56" Margin="8,6" VerticalAlignment="Top" Opacity="0"
+                    <Border x:Name="NavHoverPill" Height="58" Margin="8,3" VerticalAlignment="Top" Opacity="0"
                             Background="{DynamicResource HoverBrush}"
                             CornerRadius="{StaticResource ControlRadius}">
                         <Border.RenderTransform><TranslateTransform x:Name="NavHoverMove"/></Border.RenderTransform>
                     </Border>
-                    <Border x:Name="NavIndicator" Height="56" Margin="8,6" VerticalAlignment="Top"
+                    <Border x:Name="NavIndicator" Height="58" Margin="8,3" VerticalAlignment="Top"
                             Background="{DynamicResource AccentSoftBrush}"
                             CornerRadius="{StaticResource ControlRadius}">
                         <Border.RenderTransform><TranslateTransform x:Name="NavIndicatorMove"/></Border.RenderTransform>
@@ -97,61 +98,36 @@
                             ToolTip="Transcribe" ToolTipService.Placement="Right"
                             ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
                             MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="≋" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="NavTranscribeLabel" Grid.Column="1" Text="Transcribe" FontSize="14" LineHeight="20"
-                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
-                        </Grid>
+                        <StackPanel><TextBlock Text="≋" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock x:Name="NavTranscribeLabel" Text="Transcribe" FontSize="11" LineHeight="16" HorizontalAlignment="Center"/></StackPanel>
                     </Button>
                     <Button x:Name="NavEdit" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Edit"
                             ToolTip="Edit" ToolTipService.Placement="Right"
                             ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
                             MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="✎" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="NavEditLabel" Grid.Column="1" Text="Edit" FontSize="14" LineHeight="20"
-                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
-                        </Grid>
+                        <StackPanel><TextBlock Text="✎" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock x:Name="NavEditLabel" Text="Edit" FontSize="11" LineHeight="16" HorizontalAlignment="Center"/></StackPanel>
                     </Button>
                     <Button x:Name="NavLibrary" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Library"
                             ToolTip="Library" ToolTipService.Placement="Right"
                             ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
                             MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="▤" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="NavLibraryLabel" Grid.Column="1" Text="Library" FontSize="14" LineHeight="20"
-                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
-                        </Grid>
+                        <StackPanel><TextBlock Text="▤" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock x:Name="NavLibraryLabel" Text="Library" FontSize="11" LineHeight="16" HorizontalAlignment="Center"/></StackPanel>
                     </Button>
                     <Button x:Name="NavNames" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Names"
                             ToolTip="Names" ToolTipService.Placement="Right"
                             ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
                             MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="◉" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="NavNamesLabel" Grid.Column="1" Text="Names" FontSize="14" LineHeight="20"
-                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
-                        </Grid>
+                        <StackPanel><TextBlock Text="◉" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock x:Name="NavNamesLabel" Text="Names" FontSize="11" LineHeight="16" HorizontalAlignment="Center"/></StackPanel>
                     </Button>
                     <Button x:Name="NavSettings" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Settings"
                             ToolTip="Settings" ToolTipService.Placement="Right"
                             ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"
                             MouseEnter="OnNavHover" MouseLeave="OnNavHoverLeave">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="⚙" FontSize="20" Width="24" Height="24" LineHeight="24"
-                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="NavSettingsLabel" Grid.Column="1" Text="Settings" FontSize="14" LineHeight="20"
-                                       VerticalAlignment="Center" Opacity="0" Visibility="Collapsed"/>
-                        </Grid>
+                        <StackPanel><TextBlock Text="⚙" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                       TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"/><TextBlock x:Name="NavSettingsLabel" Text="Settings" FontSize="11" LineHeight="16" HorizontalAlignment="Center"/></StackPanel>
                     </Button>
                 </StackPanel>
                 </Grid>

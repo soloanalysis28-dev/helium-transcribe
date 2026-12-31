@@ -697,7 +697,7 @@ public partial class MainWindow : Window
             button.FontWeight = name == page ? FontWeights.SemiBold : FontWeights.Normal;
             // Selection pill glides to the active item: 56px item + 4px
             // of vertical margin per step.
-            if (name == page) Motion.GlideY(NavIndicatorMove, i * 60);
+            if (name == page) Motion.GlideY(NavIndicatorMove, i * 64);
         }
     }
 
@@ -711,24 +711,24 @@ public partial class MainWindow : Window
     private void ApplyRail(bool expanded, bool animate)
     {
         RailBorder.BeginAnimation(WidthProperty, null);
-        RailBorder.Width = 64;
+        RailBorder.Width = 88; // Alpha 1 size, restored Alpha 9
         foreach (var label in new[]
             { NavTranscribeLabel, NavEditLabel, NavLibraryLabel, NavNamesLabel, NavSettingsLabel })
         {
             label.BeginAnimation(OpacityProperty, null);
-            label.Visibility = Visibility.Collapsed;
-            label.Opacity = 0;
+            label.Visibility = Visibility.Visible;
+            label.Opacity = 1;
         }
         RailWordmark.BeginAnimation(OpacityProperty, null);
-        RailWordmark.Visibility = Visibility.Collapsed;
-        RailWordmark.Opacity = 0;
+        RailWordmark.Visibility = Visibility.Visible;
+        RailWordmark.Opacity = 1;
         foreach (var b in new[] { NavTranscribe, NavEdit, NavLibrary, NavNames, NavSettings, ThemeToggleButton })
             ToolTipService.SetIsEnabled(b, true);
     }
 
     private static TextBlock? NavIcon(Button nav) =>
-        nav.Content is Grid grid
-            ? grid.Children.OfType<TextBlock>().FirstOrDefault()
+        nav.Content is StackPanel stack
+            ? stack.Children.OfType<TextBlock>().FirstOrDefault()
             : null;
 
     private void OnNavHover(object sender, System.Windows.Input.MouseEventArgs e)
@@ -738,7 +738,7 @@ public partial class MainWindow : Window
         // Snap to the hovered item: a gliding hover pill trails a
         // ghost across the rail (Halo video). Selection pill glides.
         NavHoverMove.BeginAnimation(TranslateTransform.YProperty, null);
-        NavHoverMove.Y = index * 60;
+        NavHoverMove.Y = index * 64;
         Motion.FadeTo(NavHoverPill, 1, Motion.Fast);
         if (NavIcon((Button)sender) is { } icon) Motion.Wiggle(icon);
     }

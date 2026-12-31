@@ -3,7 +3,7 @@
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
 transcript build itself section by section, on your own machine. Nothing is uploaded to the cloud.
 
-By **Helium Systems**. Alpha 8 (0.8.0-alpha.8) — built for confidence first,
+By **Helium Systems**. Alpha 9 (0.9.0-alpha.9) — built for confidence first,
 shipped when it earns it.
 
 ## Changelog
@@ -15,6 +15,7 @@ shipped when it earns it.
   (balanced buttons/icons), modern scrollbar, smooth animations,
   virtualized transcript, join-repeat fix, Done-in counter, auto-harvested
   names + context carryover, temperature-fallback speed cap, timing log.
+- **Alpha 9** — sidebar restored to Alpha 1 size (88px rail, stacked icon+label, Helium/Transcribe wordmark, no expand toggle).
 - **Alpha 8** — **EXPORT animation bug fix.** Chevron no longer
   snaps back after rotating, collapse no longer flashes opaque,
   staggered format buttons no longer flash before their delay,

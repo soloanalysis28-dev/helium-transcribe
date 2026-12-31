@@ -224,9 +224,9 @@
                 <Setter Property="FontSize" Value="18"/>
             </Style>
             <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Height" Value="56"/>
+                <Setter Property="Height" Value="58"/>
                 <Setter Property="MinWidth" Value="0"/>
-                <Setter Property="Margin" Value="8,2"/>
+                <Setter Property="Margin" Value="8,3"/>
                 <Setter Property="Padding" Value="0"/>
                 <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="Background" Value="Transparent"/>

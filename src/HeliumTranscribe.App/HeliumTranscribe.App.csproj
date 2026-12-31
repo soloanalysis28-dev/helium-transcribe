@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>HeliumTranscribe.App</RootNamespace>
     <AssemblyName>HeliumTranscribe</AssemblyName>
-    <Version>0.8.0-alpha.8</Version>
+    <Version>0.9.0-alpha.9</Version>
     <!-- Taskbar/Explorer/Alt-Tab icon: Logo D, multi-size .ico (16-256). -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- Lets the project compile-check on non-Windows machines; the app itself runs on Windows 10+. -->
