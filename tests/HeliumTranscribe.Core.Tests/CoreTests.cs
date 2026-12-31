@@ -199,6 +199,7 @@ public class RunnerTests : IDisposable
         public int Calls;
         public readonly List<string> Prompts = new();
         public string Name => "Fake";
+        public void Dispose() { }
         public Task<string> TranscribeSectionAsync(ReadOnlyMemory<float> samples, int sampleRate,
             string promptContext, CancellationToken ct)
         {
@@ -483,5 +484,46 @@ public class TranscriptEditorTests : IDisposable
             "Rocky wins.", "Rocky wins.", Array.Empty<string>()));
         Assert.Empty(TranscriptEditor.NewNamesFromEdit(
             "he shouted loudly.", "he shouted LOUDLY.", Array.Empty<string>()));
+    }
+}
+
+
+public class ModelCatalogTests
+{
+    [Fact]
+    public void Fast_IsAvailable_WithBenchmarkedArchive()
+    {
+        Assert.True(ModelCatalog.Fast.AvailableNow);
+        Assert.Equal(488_140_948, ModelCatalog.Fast.SizeBytes);
+        Assert.Equal(64, ModelCatalog.Fast.Sha256!.Length);
+        Assert.Contains("parakeet-tdt-0.6b-v3-int8.tar.bz2", ModelCatalog.Fast.DownloadUrl);
+        // Encoder external weights must ship beside the encoder graph.
+        Assert.True(ModelCatalog.FastRequiredFiles.ContainsKey("encoder.int8.weights"));
+        Assert.Equal(610_897_920, ModelCatalog.FastRequiredFiles["encoder.int8.weights"]);
+    }
+
+    [Fact]
+    public void Resolve_FallsBackToBalanced_ForUnavailableWorld()
+    {
+        Assert.Equal(ModelChoice.Fast, ModelCatalog.Resolve(ModelChoice.Fast).Choice);
+        Assert.Equal(ModelChoice.Balanced, ModelCatalog.Resolve(ModelChoice.Balanced).Choice);
+        Assert.Equal(ModelChoice.Balanced, ModelCatalog.Resolve(ModelChoice.World).Choice);
+        Assert.False(ModelCatalog.World.AvailableNow);
+    }
+
+    [Fact]
+    public void Settings_ModelChoicePersists()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ht-tests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new SettingsStore(dir);
+            Assert.Equal(ModelChoice.Balanced, store.Load().Model);
+            var settings = store.Load();
+            settings.Model = ModelChoice.Fast;
+            store.Save(settings);
+            Assert.Equal(ModelChoice.Fast, new SettingsStore(dir).Load().Model);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
     }
 }

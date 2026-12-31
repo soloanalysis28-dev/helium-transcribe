@@ -3,7 +3,7 @@
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
 transcript build itself section by section, on your own laptop. Nothing uploaded, ever.
 
-By **Helium Systems**. Alpha 3 (0.3.0-alpha.3) — built for confidence first,
+By **Helium Systems**. Alpha 4 (0.4.0-alpha.4) — built for confidence first,
 shipped when it earns it.
 
 ## Changelog
@@ -15,13 +15,22 @@ shipped when it earns it.
   (balanced buttons/icons), modern scrollbar, smooth animations,
   virtualized transcript, join-repeat fix, Done-in counter, auto-harvested
   names + context carryover, temperature-fallback speed cap, timing log.
+- **Alpha 4** — **Fast engine: NVIDIA Parakeet TDT 0.6B v3 (int8) via
+  sherpa-onnx.** Selectable in the model picker, persisted; ~466 MB
+  checksum-verified download on first use (official sherpa-onnx release
+  archive, unpacked with Windows' built-in tar), then fully offline.
+  English + 24 European languages, several times faster on long files,
+  ~2–3.5 GB RAM while running (plain warning under 4 GB free, Balanced
+  fallback offered if download/unpack fails). Names list does not apply
+  to Fast (no prompt input); delete-model in Settings. Engine version 4:
+  older saved transcripts re-transcribe fresh.
 - **Alpha 3** — Edit tab (listen per section, fix in place, learn corrected
   names), themed custom title bar, and **Transcribe again** with
   engine-version stamping: saved transcripts from older versions are
   re-transcribed fresh instead of silently reused (edited sections kept),
   and the status line says plainly what was resumed vs freshly done.
 
-## What Alpha 3 does
+## What Alpha 4 does
 
 - Rail interface (clean, slim sidebar): Transcribe / Edit / Library / Names / Settings.
 - Edit tab: play any section from its timestamp (loop + 0.75×/1×/1.25× speed),
@@ -45,8 +54,9 @@ shipped when it earns it.
 - Names dictionary: add people/place/company spellings once; they are fed to the
   engine so names stop being the main source of mistakes.
 - Export .txt (with timestamps), .srt subtitles, or copy plain text.
-- Fast (Parakeet, Pro) and World languages (Whisper Turbo, Pro) are shown in the
-  model picker and honestly marked as coming later. They do not pretend to work.
+- **Fast model works end to end**: NVIDIA Parakeet TDT 0.6B v3 int8 via
+  sherpa-onnx, same section engine/Edit/export. World languages (Whisper
+  Turbo) is shown in the picker and honestly marked as coming later.
 
 ## Build
 
@@ -68,7 +78,7 @@ compile-check on Linux, but it only runs on Windows 10+.
 |---|---|---|
 | Whisper.net + Whisper.net.Runtime (+ NoAvx) | **1.8.1** | Newest Whisper.net (1.9.6) needs Windows 11 and .NET 10. 1.8.1 keeps Windows 10 + .NET 8 working. MIT. |
 | NAudio | **2.4.0** | NAudio 3.x needs .NET 9+. 2.4.0 is the last .NET 8 line. MIT. |
-| org.k2fsa.sherpa.onnx | not yet referenced (latest 2.0.4, Apache-2.0) | Planned for Fast/Parakeet. Not added until wired, to keep the app lean. |
+| org.k2fsa.sherpa.onnx | **2.0.4** | Parakeet Fast runtime; net8.0 + win-x64 native runtime verified 2026-12-31. Apache-2.0. |
 | xunit / Microsoft.NET.Test.Sdk | 2.9.2 / 17.11.1 | Core tests. |
 
 Model: `ggml-small-q5_1.bin` (190,085,487 bytes, SHA-256
@@ -100,3 +110,11 @@ is Windows-only, Mac will need its own UI shell).
 
 Proprietary, © Helium Systems, all rights reserved (Halo to confirm wording).
 Third-party notices: see `THIRD-PARTY-NOTICES.md`.
+
+Fast model: `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2`
+(488,140,948 bytes, SHA-256
+`45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d`,
+verified against the benchmark copy) from the official sherpa-onnx
+GitHub release. NVIDIA Parakeet weights are CC BY 4.0 — credit NVIDIA.
+Downloaded on first use into `%LocalAppData%\HeliumTranscribe\models`,
+never committed to this repo.

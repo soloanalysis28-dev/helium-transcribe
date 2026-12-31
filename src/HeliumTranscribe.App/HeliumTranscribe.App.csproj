@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>HeliumTranscribe.App</RootNamespace>
     <AssemblyName>HeliumTranscribe</AssemblyName>
-    <Version>0.3.0-alpha.3</Version>
+    <Version>0.4.0-alpha.4</Version>
     <!-- Lets the project compile-check on non-Windows machines; the app itself runs on Windows 10+. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -23,6 +23,8 @@
     <PackageReference Include="Whisper.net.Runtime.NoAvx" Version="1.8.1" />
     <!-- NAudio 3.x needs .NET 9+; 2.4.0 is the last line for .NET 8. MIT. -->
     <PackageReference Include="NAudio" Version="2.4.0" />
+    <!-- Parakeet Fast runtime (Alpha 4). 2.0.4 verified 2026-12-31: net8.0 + win-x64 runtime, Apache-2.0. -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Assets\logo-a.svg" CopyToOutputDirectory="PreserveNewest" />

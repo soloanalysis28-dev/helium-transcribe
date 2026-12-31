@@ -7,8 +7,8 @@ public enum LogoChoice { D, A }
 /// Dark is the calm dark-studio (Midnight) look. Halo's ask, 2026-12-31.</summary>
 public enum ThemeChoice { Light, Dark }
 
-/// <summary>Fast = Parakeet (Pro, later). Balanced = Whisper Small (free, works now).
-/// World = Whisper Turbo (Pro, later).</summary>
+/// <summary>Fast = Parakeet TDT v3 (Alpha 4). Balanced = Whisper Small.
+/// World = Whisper Turbo (later).</summary>
 public enum ModelChoice { Fast, Balanced, World }
 
 /// <summary>One planned slice of audio. The engine hears Start..End (with overlap);
@@ -57,11 +57,11 @@ public interface IAudioDecoder
     Task<DecodedAudio> DecodeAsync(string path, CancellationToken ct);
 }
 
-/// <summary>One speech engine (Whisper now, Parakeet later).
+/// <summary>One speech engine (Whisper Balanced, Parakeet Fast).
 /// promptContext carries user + auto-harvested names and the previous
 /// section's tail, built by <see cref="PromptBuilder"/>, so spelling and
 /// topic carry across section joins instead of being re-guessed.</summary>
-public interface ITranscriptionEngine
+public interface ITranscriptionEngine : IDisposable
 {
     string Name { get; }
     Task<string> TranscribeSectionAsync(

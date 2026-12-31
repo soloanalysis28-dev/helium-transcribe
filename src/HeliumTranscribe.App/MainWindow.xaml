@@ -71,7 +71,7 @@
                         <StackPanel>
                             <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="14" LineHeight="20"
                                        Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock Text="Alpha 3" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
+                            <TextBlock Text="Alpha 4" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
                                        Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
@@ -332,6 +332,12 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
+                    <TextBlock Text="Models" FontSize="14" LineHeight="20" FontWeight="SemiBold" Margin="0,32,0,4"
+                               Foreground="{DynamicResource InkBrush}"/>
+                    <TextBlock x:Name="ModelStorageText" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                               LineHeight="20" FontSize="14" Margin="0,0,0,16"/>
+                    <Button Content="Delete Fast model (frees about 640 MB)" HorizontalAlignment="Left"
+                            Click="OnDeleteFastModel"/>
                     <TextBlock Text="About" FontSize="14" LineHeight="20" FontWeight="SemiBold" Margin="0,32,0,4"
                                Foreground="{DynamicResource InkBrush}"/>
                     <TextBlock x:Name="AboutText" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
@@ -344,12 +350,12 @@
         <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
             <StackPanel Margin="24">
                 <TextBlock Text="Model" FontSize="14" LineHeight="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
-                <RadioButton x:Name="ModelFast" Margin="0,8,0,0" MinHeight="36" GroupName="Model" IsEnabled="False"
-                             Content="Fast — Pro (coming later)"/>
-                <RadioButton x:Name="ModelBalanced" MinHeight="36" GroupName="Model" IsChecked="True"
-                             Content="Balanced — built in"/>
+                <RadioButton x:Name="ModelFast" Margin="0,8,0,0" MinHeight="36" GroupName="Model"
+                             Content="Fast — Parakeet" Checked="OnModelChanged"/>
+                <RadioButton x:Name="ModelBalanced" MinHeight="36" GroupName="Model"
+                             Content="Balanced — Whisper" Checked="OnModelChanged"/>
                 <RadioButton x:Name="ModelWorld" MinHeight="36" GroupName="Model" IsEnabled="False"
-                             Content="World languages — Pro"/>
+                             Content="World languages — coming later"/>
                 <TextBlock x:Name="ModelNote" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
 

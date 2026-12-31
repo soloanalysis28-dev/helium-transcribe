@@ -19,9 +19,13 @@ MIT Licence. Copyright (c) Sandro Hanea and contributors.
 ## NAudio
 MIT Licence. Copyright (c) Mark Heath and contributors. Version 2.4.0.
 
-## NVIDIA Parakeet (Fast model, Alpha 2 — not in Alpha 1)
-Model: nvidia/parakeet-tdt-0.6b-v3, licensed CC BY 4.0.
+## NVIDIA Parakeet (Fast model, Alpha 4)
+Model: nvidia/parakeet-tdt-0.6b-v3 (int8 ONNX export by the sherpa-onnx
+project), licensed under the Creative Commons Attribution 4.0
+International licence (CC BY 4.0).
 Credit: NVIDIA. https://creativecommons.org/licenses/by/4.0/
+Downloaded on first use; not bundled with the app.
 
-## sherpa-onnx (planned Alpha 2 runtime — not in Alpha 1)
-Apache Licence 2.0. Copyright (c) the sherpa-onnx / Next-gen Kaldi authors.
+## sherpa-onnx (Fast runtime, Alpha 4)
+Apache Licence 2.0. Copyright (c) the sherpa-onnx / Next-gen Kaldi
+authors. .NET package org.k2fsa.sherpa.onnx 2.0.4.

@@ -110,11 +110,12 @@ public partial class MainWindow : Window
         LogoRadioA.IsChecked = _settings.Logo == LogoChoice.A;
         ApplyLogo();
         NamesBox.Text = string.Join(Environment.NewLine, _settings.Names);
-        ModelNote.Text = ModelCatalog.Balanced.Note;
+        SyncModelUi();
         AboutText.Text =
             $"Helium Transcribe {AppVersion.Display} ({AppVersion.Version}) by Helium Systems.\n" +
-            "Speech engine: OpenAI Whisper (MIT licence) via whisper.cpp and Whisper.net (MIT).\n" +
-            "Fast model (coming later): NVIDIA Parakeet, CC BY 4.0 — credit to NVIDIA.\n" +
+            "Balanced engine: OpenAI Whisper (MIT licence) via whisper.cpp and Whisper.net (MIT).\n" +
+            "Fast engine: NVIDIA Parakeet TDT 0.6B v3 model by NVIDIA, licensed CC BY 4.0 " +
+            "(https://creativecommons.org/licenses/by/4.0/), run by sherpa-onnx (Apache-2.0).\n" +
             "Audio: NAudio (MIT). Full notices ship with the app in THIRD-PARTY-NOTICES.md.";
         RefreshLibrary();
         SetActiveNav("Transcribe");
@@ -173,6 +174,68 @@ public partial class MainWindow : Window
         LogoHost.Content = LogoFactory.Create(_settings.Logo, 54);
         TitleLogoHost.Content = LogoFactory.Create(_settings.Logo, 24);
     }
+
+    // ===== Model picker (Alpha 4: Fast = Parakeet, Balanced = Whisper) =====
+
+    private void SyncModelUi()
+    {
+        var model = ModelCatalog.Resolve(_settings.Model);
+        ModelFast.IsChecked = model.Choice == ModelChoice.Fast;
+        ModelBalanced.IsChecked = model.Choice == ModelChoice.Balanced;
+        ModelNote.Text = model.Note;
+        var fastMb = _models.InstalledBytes(ModelCatalog.Fast) / 1_000_000;
+        var balancedMb = _models.InstalledBytes(ModelCatalog.Balanced) / 1_000_000;
+        ModelStorageText.Text =
+            $"Fast (Parakeet): {(fastMb > 0 ? $"downloaded, about {fastMb} MB on disk" : "not downloaded yet (about 466 MB)")}. " +
+            $"Balanced (Whisper): {(balancedMb > 0 ? $"downloaded, about {balancedMb} MB on disk" : "not downloaded yet (about 190 MB)")}. " +
+            "Models download once, then work fully offline.";
+    }
+
+    private void OnModelChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        _settings.Model = ModelFast.IsChecked == true ? ModelChoice.Fast : ModelChoice.Balanced;
+        _settingsStore.Save(_settings);
+        SyncModelUi();
+    }
+
+    private void OnDeleteFastModel(object sender, RoutedEventArgs e)
+    {
+        if (_cts is not null)
+        {
+            StatusLabel.Text = "Stop the current transcription before deleting a model.";
+            return;
+        }
+        _models.Delete(ModelCatalog.Fast);
+        SyncModelUi();
+        StatusLabel.Text = "Fast model deleted. It will download again next time you use Fast.";
+    }
+
+    /// <summary>Free physical memory, for the Fast RAM guard. Parakeet
+    /// peaked at about 2–3.4 GB in the benchmark; warn plainly under 4 GB
+    /// free instead of letting Windows swap or the app die.</summary>
+    private static long FreePhysicalMemoryBytes()
+    {
+        var status = new MemoryStatusEx { Length = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MemoryStatusEx>() };
+        return GlobalMemoryStatusEx(ref status) ? (long)status.AvailPhys : long.MaxValue;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhys;
+        public ulong AvailPhys;
+        public ulong TotalPageFile;
+        public ulong AvailPageFile;
+        public ulong TotalVirtual;
+        public ulong AvailVirtual;
+        public ulong AvailExtendedVirtual;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 
     // ===== Custom title bar (Halo, 2026-12-31): themed bar, native behaviour =====
 
@@ -417,6 +480,34 @@ public partial class MainWindow : Window
         StartTranscription(fresh: true);
     }
 
+    private async Task<string> EnsureModelAsync(ModelInfo model, CancellationToken ct)
+    {
+        if (_models.IsReady(model)) return _models.PathFor(model);
+        var sizeMb = model.SizeBytes / 1_000_000;
+        StatusLabel.Text =
+            $"One-time download: {model.DisplayName} model (about {sizeMb} MB). After this, fully offline.";
+        var download = new Progress<double>(p =>
+        {
+            SetProgress(p);
+            ProgressLabel.Text = $"Downloading {model.DisplayName} model… {p:P0}";
+        });
+        void OnExtracting() => Dispatcher.Invoke(() =>
+        {
+            StatusLabel.Text = "Download checked. Unpacking the Fast model…";
+            ProgressLabel.Text = "Unpacking model…";
+        });
+        _models.StatusExtracting += OnExtracting;
+        try
+        {
+            return await _models.EnsureAsync(model, download, ct);
+        }
+        finally
+        {
+            _models.StatusExtracting -= OnExtracting;
+            SyncModelUi();
+        }
+    }
+
     private async void StartTranscription(bool fresh)
     {
         if (_filePath is null || _cts is not null) return;
@@ -430,18 +521,45 @@ public partial class MainWindow : Window
         _sections.Clear();
         try
         {
-            var model = ModelCatalog.Balanced;
-            if (!_models.IsReady(model))
+            var model = ModelCatalog.Resolve(_settings.Model);
+            if (model.Choice == ModelChoice.Fast)
             {
-                StatusLabel.Text = "One-time download: Balanced model (about 190 MB). After this, fully offline.";
-                var download = new Progress<double>(p =>
+                var freeGb = FreePhysicalMemoryBytes() / 1_000_000_000.0;
+                if (freeGb < 4)
                 {
-                    SetProgress(p);
-                    ProgressLabel.Text = $"Downloading model… {p:P0}";
-                });
-                await _models.EnsureAsync(model, download, ct);
+                    var answer = MessageBox.Show(
+                        $"Fast (Parakeet) needs about 2–3.5 GB of free memory while it runs, " +
+                        $"and this laptop has about {freeGb:0.0} GB free right now. It may run " +
+                        "slowly or fail. Continue with Fast anyway? Choose No to use Balanced instead.",
+                        "Fast needs more memory", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (answer != MessageBoxResult.Yes)
+                    {
+                        model = ModelCatalog.Balanced;
+                        _settings.Model = ModelChoice.Balanced;
+                        _settingsStore.Save(_settings);
+                        SyncModelUi();
+                    }
+                }
             }
-            var modelPath = _models.PathFor(model);
+            string modelPath;
+            try
+            {
+                modelPath = await EnsureModelAsync(model, ct);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (model.Choice == ModelChoice.Fast)
+            {
+                var answer = MessageBox.Show(
+                    $"The Fast model could not be prepared: {ex.Message}\n\n" +
+                    "Use the Balanced model for this file instead?",
+                    "Fast model unavailable", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (answer != MessageBoxResult.Yes) throw;
+                model = ModelCatalog.Balanced;
+                _settings.Model = ModelChoice.Balanced;
+                _settingsStore.Save(_settings);
+                SyncModelUi();
+                modelPath = await EnsureModelAsync(model, ct);
+            }
 
             StatusLabel.Text = "Reading the file…";
             var decodeClock = Stopwatch.StartNew();
@@ -458,7 +576,9 @@ public partial class MainWindow : Window
                 store.SaveInfo(new JobInfo(_filePath, new FileInfo(_filePath).Length,
                     model.DisplayName, 0, DateTimeOffset.UtcNow, AppVersion.EngineVersion));
 
-            using var engine = new WhisperEngine(modelPath, _settings.Language);
+            using ITranscriptionEngine engine = model.Choice == ModelChoice.Fast
+                ? new ParakeetEngine(modelPath)
+                : new WhisperEngine(modelPath, _settings.Language);
             var runner = new TranscriptionRunner(engine);
 
             // Live elapsed counter (Halo's ask, 2026-12-31, after a 7-minute
