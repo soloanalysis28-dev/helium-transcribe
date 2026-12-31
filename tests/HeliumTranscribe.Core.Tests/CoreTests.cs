@@ -336,3 +336,66 @@ public class PromptBuilderTests
             Array.Empty<string>(), Array.Empty<string>(), null));
     }
 }
+
+public class TranscriptEditorTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ht-tests-" + Guid.NewGuid().ToString("N"));
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+    [Fact]
+    public void ApplyEdit_MarksEdited_UnchangedIsNoOp()
+    {
+        var section = new TranscriptSection(3, TimeSpan.FromSeconds(72),
+            TimeSpan.FromSeconds(98), "Then male chisadek blessed Abram.");
+        var edited = TranscriptEditor.ApplyEdit(section,
+            "Then Melchizedek blessed Abram.");
+        Assert.True(edited.Edited);
+        Assert.Equal("Then Melchizedek blessed Abram.", edited.Text);
+        Assert.Equal(section, TranscriptEditor.ApplyEdit(section, section.Text));
+    }
+
+    [Fact]
+    public void EditedSection_PersistsInJobStore_ForResumeAndExport()
+    {
+        var store = new JobStore(_dir, @"C:\recordings\bible.mp4");
+        var section = new TranscriptSection(0, TimeSpan.Zero,
+            TimeSpan.FromSeconds(26), "An male chisadek appears.");
+        store.SaveSection(TranscriptEditor.ApplyEdit(section,
+            "And Melchizedek appears."));
+        var loaded = new JobStore(_dir, @"C:\recordings\bible.mp4").LoadSections()[0];
+        Assert.True(loaded.Edited);
+        Assert.Contains("Melchizedek", Exporters.ToTxt(new[] { loaded }));
+        Assert.Contains("Melchizedek", Exporters.ToSrt(new[] { loaded }));
+    }
+
+    [Fact]
+    public void NewNamesFromEdit_LearnsCorrection_NotExistingOrOld()
+    {
+        var learned = TranscriptEditor.NewNamesFromEdit(
+            "Then male chisadek blessed Abraham near Salem.",
+            "Then Melchizedek blessed Abram near Salem.",
+            new[] { "Salem" });
+        Assert.Contains("Melchizedek", learned);
+        Assert.Contains("Abram", learned);
+        Assert.DoesNotContain("Salem", learned); // already in dictionary
+    }
+
+    [Fact]
+    public void NewNamesFromEdit_SentenceStartCorrection_AndStopwordsSkipped()
+    {
+        var learned = TranscriptEditor.NewNamesFromEdit(
+            "The priest king appears from nowhere.",
+            "Melchizedek appears from nowhere. The story continues.",
+            Array.Empty<string>());
+        Assert.Equal(new[] { "Melchizedek" }, learned);
+    }
+
+    [Fact]
+    public void NewNamesFromEdit_NoChangeOrShouting_LearnsNothing()
+    {
+        Assert.Empty(TranscriptEditor.NewNamesFromEdit(
+            "Rocky wins.", "Rocky wins.", Array.Empty<string>()));
+        Assert.Empty(TranscriptEditor.NewNamesFromEdit(
+            "he shouted loudly.", "he shouted LOUDLY.", Array.Empty<string>()));
+    }
+}

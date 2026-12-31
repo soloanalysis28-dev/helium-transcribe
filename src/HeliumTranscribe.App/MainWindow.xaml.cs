@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -28,7 +30,65 @@ public partial class MainWindow : Window
     private bool _scrollQueued;
     private ScrollViewer? _transcriptScroll;
 
+    // Edit tab state
+    private readonly ObservableCollection<EditRow> _editRows = new();
+    private string _editSignature = "";
+    private readonly Dictionary<int, string> _pendingEditOldText = new();
+    private DispatcherTimer? _editSaveTimer;
+    private MediaPlayer? _player;
+    private string? _playerPath;
+    private bool _playerReady;
+    private bool _isPlaying;
+    private bool _loopSection;
+    private double _speed = 1.0;
+    private EditRow? _playingRow;
+    private TimeSpan? _pendingSeek;
+    private DispatcherTimer? _playTicker;
+
     public sealed record SectionRow(string Stamp, string Text);
+
+    /// <summary>One editable section in the Edit tab. Text setter reports
+    /// every keystroke to MainWindow, which debounces the actual save.</summary>
+    public sealed class EditRow : INotifyPropertyChanged
+    {
+        private string _text;
+        private bool _edited;
+        private bool _isPlaying;
+        public EditRow(TranscriptSection section)
+        {
+            Section = section;
+            _text = section.Text;
+            _edited = section.Edited;
+        }
+        public TranscriptSection Section { get; set; }
+        public string Stamp => Exporters.Stamp(Section.Start);
+        public Action<EditRow, string>? OnEdited;
+        public string Text
+        {
+            get => _text;
+            set
+            {
+                if (_text == value) return;
+                var old = _text;
+                _text = value;
+                OnPropertyChanged(nameof(Text));
+                OnEdited?.Invoke(this, old);
+            }
+        }
+        public bool Edited
+        {
+            get => _edited;
+            set { if (_edited != value) { _edited = value; OnPropertyChanged(nameof(Edited)); } }
+        }
+        public bool IsPlaying
+        {
+            get => _isPlaying;
+            set { if (_isPlaying != value) { _isPlaying = value; OnPropertyChanged(nameof(IsPlaying)); } }
+        }
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void OnPropertyChanged(string name) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
 
     public MainWindow()
     {
@@ -37,6 +97,9 @@ public partial class MainWindow : Window
         ThemeManager.Apply(_settings.Theme);
         SyncThemeUi();
         TranscriptList.ItemsSource = _rows;
+        EditList.ItemsSource = _editRows;
+        SyncSpeedUi();
+        Closed += (_, _) => StopPlayback(close: true);
         LogoPreviewD.Content = LogoFactory.Create(LogoChoice.D, 110);
         LogoPreviewA.Content = LogoFactory.Create(LogoChoice.A, 110);
         LogoRadioD.IsChecked = _settings.Logo == LogoChoice.D;
@@ -105,14 +168,18 @@ public partial class MainWindow : Window
     private void OnNav(object sender, RoutedEventArgs e)
     {
         var page = (string)((FrameworkElement)sender).Tag;
+        if (page != "Edit") StopPlayback(close: false);
         PageTranscribe.Visibility = page == "Transcribe" ? Visibility.Visible : Visibility.Collapsed;
+        PageEdit.Visibility = page == "Edit" ? Visibility.Visible : Visibility.Collapsed;
         PageLibrary.Visibility = page == "Library" ? Visibility.Visible : Visibility.Collapsed;
         PageNames.Visibility = page == "Names" ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = page == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "Library") RefreshLibrary();
+        if (page == "Edit") RefreshEdit();
         SetActiveNav(page);
         FrameworkElement shown = page switch
         {
+            "Edit" => PageEdit,
             "Library" => PageLibrary,
             "Names" => PageNames,
             "Settings" => PageSettings,
@@ -125,7 +192,7 @@ public partial class MainWindow : Window
     {
         foreach (var (button, name) in new[]
                  {
-                     (NavTranscribe, "Transcribe"), (NavLibrary, "Library"),
+                     (NavTranscribe, "Transcribe"), (NavEdit, "Edit"), (NavLibrary, "Library"),
                      (NavNames, "Names"), (NavSettings, "Settings")
                  })
         {
@@ -202,6 +269,9 @@ public partial class MainWindow : Window
 
     private void SetFile(string path)
     {
+        StopPlayback(close: true);
+        _editSignature = "";
+        _pendingEditOldText.Clear();
         _filePath = path;
         FileLabel.Text = Path.GetFileName(path);
         FileHint.Text = "Ready. Long recordings are done in sections — text appears as each section finishes. " +
@@ -315,6 +385,7 @@ public partial class MainWindow : Window
             }
             _sections.Clear();
             _sections.AddRange(sections.Where(s => s.Text.Length > 0));
+            _editSignature = ""; // Edit tab rebuilds from the fresh sections
             var speed = clock.Elapsed.TotalSeconds > 0
                 ? audio.Duration.TotalSeconds / clock.Elapsed.TotalSeconds : 0;
             StatusLabel.Text = sections.Count == 0
@@ -434,11 +505,335 @@ public partial class MainWindow : Window
         catch { /* diagnostics only */ }
     }
 
+    // ===== Edit tab (Halo, 2026-12-31): listen, fix, learn =====
+    // Playback uses WPF MediaPlayer (Media Foundation): mp3/mp4/m4a/wav/
+    // wma/aac play and seek natively and SpeedRatio gives 0.75/1/1.25
+    // without extra DSP. ogg/flac may not play on every Windows install —
+    // MediaFailed turns that into a plain message, editing still works.
+
+    private void RefreshEdit()
+    {
+        // No transcript in memory yet? Load the chosen file's saved job so
+        // a finished/half-finished transcript can be edited straight away.
+        if (_sections.Count == 0 && _filePath is not null)
+        {
+            var store = new JobStore(Path.Combine(App.DataDir, "jobs"), _filePath);
+            var saved = store.LoadSections().Values
+                .Where(s => s.Text.Length > 0).OrderBy(s => s.Index).ToList();
+            if (saved.Count > 0)
+            {
+                _sections.AddRange(saved);
+                _rows.Clear();
+                foreach (var s in saved)
+                    _rows.Add(new SectionRow(Exporters.Stamp(s.Start), s.Text));
+            }
+        }
+
+        var signature = _filePath + "|" + string.Join(",",
+            _sections.Select(s => $"{s.Index}:{s.Text.Length}:{(s.Edited ? 1 : 0)}"));
+        if (signature != _editSignature)
+        {
+            _editSignature = signature;
+            _editRows.Clear();
+            foreach (var section in _sections.OrderBy(s => s.Index))
+            {
+                var row = new EditRow(section) { OnEdited = OnSectionEdited };
+                _editRows.Add(row);
+            }
+        }
+
+        var hasTranscript = _editRows.Count > 0;
+        EditEmpty.Visibility = hasTranscript ? Visibility.Collapsed : Visibility.Visible;
+        EditListCard.Visibility = hasTranscript ? Visibility.Visible : Visibility.Collapsed;
+        EditHint.Text = hasTranscript
+            ? $"Editing {Path.GetFileName(_filePath ?? "")} — tap ▶ to hear a section, fix the words, the fix saves itself. Corrected names are learned for next time."
+            : "Tap ▶ on a section to hear it, fix the words, and the fix saves itself. Corrected names are learned for next time.";
+        if (string.IsNullOrEmpty(EditStatus.Text))
+            EditStatus.Text = hasTranscript ? $"{_editRows.Count} section(s). Dots mark edited sections." : "";
+    }
+
+    private void OnSectionEdited(EditRow row, string oldText)
+    {
+        // Remember the text from before this burst of typing so
+        // learn-from-correction compares against the original, then
+        // debounce the save (700 ms after the last keystroke).
+        _pendingEditOldText.TryAdd(row.Section.Index, oldText);
+        _editSaveTimer ??= CreateEditSaveTimer();
+        _editSaveTimer.Stop();
+        _editSaveTimer.Start();
+    }
+
+    private DispatcherTimer CreateEditSaveTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        timer.Tick += (_, _) => { timer.Stop(); SavePendingEdits(); };
+        return timer;
+    }
+
+    private void SavePendingEdits()
+    {
+        if (_pendingEditOldText.Count == 0) return;
+        var pending = _pendingEditOldText.ToList();
+        _pendingEditOldText.Clear();
+        JobStore? store = _filePath is null
+            ? null
+            : new JobStore(Path.Combine(App.DataDir, "jobs"), _filePath);
+        var learned = new List<string>();
+
+        foreach (var (index, oldText) in pending)
+        {
+            var row = _editRows.FirstOrDefault(r => r.Section.Index == index);
+            if (row is null) continue;
+            var updated = TranscriptEditor.ApplyEdit(row.Section, row.Text);
+            if (updated == row.Section && !updated.Edited) continue;
+            row.Section = updated;
+            row.Edited = updated.Edited;
+
+            // Single source of truth: _sections (export/copy) and the
+            // Transcribe list both take the edited text immediately.
+            var at = _sections.FindIndex(s => s.Index == index);
+            if (at >= 0)
+            {
+                _sections[at] = updated;
+                if (at < _rows.Count)
+                    _rows[at] = new SectionRow(Exporters.Stamp(updated.Start), updated.Text);
+            }
+            store?.SaveSection(updated); // persists; resume keeps the fix
+
+            foreach (var name in TranscriptEditor.NewNamesFromEdit(
+                         oldText, updated.Text, _settings.Names))
+            {
+                if (_settings.Names.Count >= TranscriptEditor.MaxDictionaryNames) break;
+                _settings.Names.Add(name);
+                learned.Add(name);
+            }
+        }
+
+        if (learned.Count > 0)
+        {
+            _settingsStore.Save(_settings);
+            NamesBox.Text = string.Join(Environment.NewLine, _settings.Names);
+            var note = "Learned name" + (learned.Count > 1 ? "s" : "") +
+                       ": " + string.Join(", ", learned);
+            EditStatus.Text = note + " — added to Names.";
+            StatusLabel.Text = note + ".";
+        }
+        else
+        {
+            EditStatus.Text = "Saved.";
+        }
+        _editSignature = _filePath + "|" + string.Join(",",
+            _sections.Select(s => $"{s.Index}:{s.Text.Length}:{(s.Edited ? 1 : 0)}"));
+    }
+
+    private void OnEditPlaySection(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).Tag is EditRow row)
+            PlayFrom(row);
+    }
+
+    private void OnEditPlayPause(object sender, RoutedEventArgs e)
+    {
+        if (_isPlaying)
+        {
+            _player?.Pause();
+            _isPlaying = false;
+            SyncTransportUi();
+        }
+        else if (_player is not null && _playerReady && _playingRow is not null)
+        {
+            _player.Play();
+            _isPlaying = true;
+            SyncTransportUi();
+        }
+        else if (_editRows.Count > 0)
+        {
+            PlayFrom(_playingRow ?? _editRows[0]);
+        }
+    }
+
+    private void OnEditStop(object sender, RoutedEventArgs e) => StopPlayback(close: false);
+
+    private void OnEditLoopToggle(object sender, RoutedEventArgs e)
+    {
+        _loopSection = !_loopSection;
+        EditLoopButton.SetResourceReference(BackgroundProperty,
+            _loopSection ? "AccentSoftBrush" : "SurfaceBrush");
+        EditLoopButton.SetResourceReference(ForegroundProperty,
+            _loopSection ? "AccentBrush" : "InkBrush");
+        EditLoopButton.FontWeight = _loopSection ? FontWeights.SemiBold : FontWeights.Normal;
+    }
+
+    private void OnEditSpeed(object sender, RoutedEventArgs e)
+    {
+        var tag = (string)((FrameworkElement)sender).Tag;
+        _speed = double.Parse(tag, CultureInfo.InvariantCulture);
+        if (_player is not null && _playerReady) _player.SpeedRatio = _speed;
+        SyncSpeedUi();
+    }
+
+    private void SyncSpeedUi()
+    {
+        foreach (var (button, speed) in new[]
+                 { (Speed075Button, 0.75), (Speed100Button, 1.0), (Speed125Button, 1.25) })
+        {
+            var active = Math.Abs(speed - _speed) < 0.001;
+            button.SetResourceReference(BackgroundProperty,
+                active ? "AccentSoftBrush" : "SurfaceBrush");
+            button.SetResourceReference(ForegroundProperty,
+                active ? "AccentBrush" : "InkBrush");
+            button.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+    }
+
+    private void PlayFrom(EditRow row)
+    {
+        if (_filePath is null || !File.Exists(_filePath))
+        {
+            EditStatus.Text = "The source file has moved or been deleted, so it can't play. Editing still works.";
+            return;
+        }
+        EnsurePlayer();
+        SetPlayingRow(row);
+        if (_playerReady)
+        {
+            _player!.Position = row.Section.Start;
+            _player.SpeedRatio = _speed;
+            _player.Play();
+            _isPlaying = true;
+        }
+        else
+        {
+            _pendingSeek = row.Section.Start; // applied in MediaOpened
+            EditStatus.Text = "Opening audio…";
+        }
+        SyncTransportUi();
+    }
+
+    private void EnsurePlayer()
+    {
+        if (_player is not null && _playerPath == _filePath) return;
+        StopPlayback(close: true);
+        _player = new MediaPlayer();
+        _playerPath = _filePath;
+        _playerReady = false;
+        _player.MediaOpened += (_, _) =>
+        {
+            _playerReady = true;
+            _player!.SpeedRatio = _speed;
+            if (_pendingSeek is { } seek)
+            {
+                _pendingSeek = null;
+                _player.Position = seek;
+                _player.Play();
+                _isPlaying = true;
+                SyncTransportUi();
+            }
+        };
+        _player.MediaFailed += (_, args) =>
+        {
+            _isPlaying = false;
+            _playerReady = false;
+            EditStatus.Text = "This file type can't play here (" +
+                              Path.GetExtension(_filePath ?? "") +
+                              "). Editing still works; mp3/mp4/m4a/wav play best.";
+            SyncTransportUi();
+        };
+        _player.MediaEnded += (_, _) =>
+        {
+            if (_loopSection && _playingRow is not null && _player is not null)
+            {
+                _player.Position = _playingRow.Section.Start;
+                _player.Play();
+            }
+            else
+            {
+                _isPlaying = false;
+                SyncTransportUi();
+            }
+        };
+        _player.Open(new Uri(Path.GetFullPath(_filePath!)));
+        _playTicker ??= CreatePlayTicker();
+        _playTicker.Start();
+    }
+
+    private DispatcherTimer CreatePlayTicker()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        timer.Tick += (_, _) =>
+        {
+            if (_player is null || !_playerReady) return;
+            var position = _player.Position;
+            var duration = _player.NaturalDuration.HasTimeSpan
+                ? _player.NaturalDuration.TimeSpan : TimeSpan.Zero;
+            if (_isPlaying && _playingRow is not null)
+            {
+                if (_loopSection && position >= _playingRow.Section.End)
+                {
+                    _player.Position = _playingRow.Section.Start;
+                    position = _playingRow.Section.Start;
+                }
+                else
+                {
+                    // Highlight follows the audio into the next section.
+                    var current = _editRows.FirstOrDefault(r =>
+                        position >= r.Section.Start && position < r.Section.End);
+                    if (current is not null && current != _playingRow)
+                        SetPlayingRow(current);
+                }
+            }
+            if (_isPlaying || position > TimeSpan.Zero)
+                EditStatus.Text =
+                    $"{Exporters.Stamp(position)} / {Exporters.Stamp(duration)}" +
+                    (_playingRow is null
+                        ? ""
+                        : $" · section {_playingRow.Section.Index + 1} of {_editRows.Count}") +
+                    (_loopSection ? " · looping" : "");
+        };
+        return timer;
+    }
+
+    private void SetPlayingRow(EditRow? row)
+    {
+        if (_playingRow is not null) _playingRow.IsPlaying = false;
+        _playingRow = row;
+        if (_playingRow is not null) _playingRow.IsPlaying = true;
+    }
+
+    private void StopPlayback(bool close)
+    {
+        SavePendingEdits(); // never lose a fix on tab/file switch
+        _isPlaying = false;
+        _pendingSeek = null;
+        if (_player is not null)
+        {
+            try { _player.Stop(); } catch { /* already closed */ }
+            if (close)
+            {
+                _player.Close();
+                _player = null;
+                _playerPath = null;
+                _playerReady = false;
+                _playTicker?.Stop();
+            }
+        }
+        if (close) SetPlayingRow(null);
+        SyncTransportUi();
+    }
+
+    private void SyncTransportUi()
+    {
+        if (EditPlayPauseButton is not null)
+            EditPlayPauseButton.Content = _isPlaying ? "❚❚" : "▶";
+    }
+
     private void OnExportTxt(object sender, RoutedEventArgs e) => Export("txt", Exporters.ToTxt(_sections));
     private void OnExportSrt(object sender, RoutedEventArgs e) => Export("srt", Exporters.ToSrt(_sections));
 
     private void Export(string extension, string content)
     {
+        SavePendingEdits(); // export always carries the latest fix
+        content = extension == "srt" ? Exporters.ToSrt(_sections) : Exporters.ToTxt(_sections);
         if (_sections.Count == 0) { StatusLabel.Text = "Nothing to export yet."; return; }
         var dialog = new SaveFileDialog
         {
@@ -454,6 +849,7 @@ public partial class MainWindow : Window
 
     private void OnCopy(object sender, RoutedEventArgs e)
     {
+        SavePendingEdits();
         if (_sections.Count == 0) { StatusLabel.Text = "Nothing to copy yet."; return; }
         Clipboard.SetText(Stitcher.StitchAll(_sections));
         StatusLabel.Text = "Copied.";

@@ -43,6 +43,12 @@
                         <TextBlock Text="Transcribe" FontSize="11" Height="16" LineHeight="16"
                                    TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                     </Button>
+                    <Button x:Name="NavEdit" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Edit">
+                        <StackPanel><TextBlock Text="✎" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                               TextAlignment="Center" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Edit" FontSize="11" Height="16" LineHeight="16"
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
+                    </Button>
                     <Button x:Name="NavLibrary" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Library">
                         <StackPanel><TextBlock Text="▤" FontSize="20" Width="24" Height="24" LineHeight="24"
                                                TextAlignment="Center" HorizontalAlignment="Center"/>
@@ -122,6 +128,103 @@
                                                    LineHeight="21"/>
                                     </Grid>
                                 </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </DockPanel>
+
+            <!-- Edit page (Halo, 2026-12-31): listen to a section, fix names
+                 and spellings in place; edits save instantly, export uses
+                 them, and corrected names are learned into Names. -->
+            <DockPanel x:Name="PageEdit" Visibility="Collapsed">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="Edit" FontSize="20" LineHeight="28" FontWeight="SemiBold"
+                               Foreground="{DynamicResource InkBrush}"/>
+                    <TextBlock x:Name="EditHint" Margin="0,8,0,16" FontSize="14" LineHeight="20"
+                               Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                               Text="Tap ▶ on a section to hear it, fix the words, and the fix saves itself. Corrected names are learned for next time."/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="EditPlayPauseButton" Content="▶" Style="{DynamicResource IconButton}"
+                                Click="OnEditPlayPause" ToolTip="Play / pause"/>
+                        <Button x:Name="EditStopButton" Content="■" Style="{DynamicResource IconButton}"
+                                Margin="8,0,0,0" Click="OnEditStop" ToolTip="Stop"/>
+                        <Button x:Name="EditLoopButton" Content="Loop section" Margin="12,0,0,0"
+                                Width="128" MinWidth="0" Click="OnEditLoopToggle"
+                                ToolTip="Repeat the playing section"/>
+                        <Button x:Name="Speed075Button" Content="0.75×" Margin="12,0,0,0"
+                                Width="64" MinWidth="0" Click="OnEditSpeed" Tag="0.75"/>
+                        <Button x:Name="Speed100Button" Content="1×" Margin="8,0,0,0"
+                                Width="64" MinWidth="0" Click="OnEditSpeed" Tag="1"/>
+                        <Button x:Name="Speed125Button" Content="1.25×" Margin="8,0,0,0"
+                                Width="64" MinWidth="0" Click="OnEditSpeed" Tag="1.25"/>
+                    </StackPanel>
+                    <TextBlock x:Name="EditStatus" Margin="0,12,0,0" FontSize="12.5" Height="20" LineHeight="20"
+                               Foreground="{DynamicResource MutedBrush}"/>
+                </StackPanel>
+                <TextBlock x:Name="EditEmpty" Margin="0,24,0,0" FontSize="14" LineHeight="20"
+                           Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                           Text="Transcribe a file first, then fix names and spellings here while you listen."/>
+                <Border x:Name="EditListCard" Margin="0,16,0,0" Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                        CornerRadius="{StaticResource CardRadius}" Padding="12,8" Visibility="Collapsed">
+                    <ListBox x:Name="EditList" Background="Transparent" BorderThickness="0"
+                             Focusable="False" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.CanContentScroll="True"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Standard"
+                             VirtualizingPanel.ScrollUnit="Pixel">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter/>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="RowRoot" CornerRadius="{StaticResource ControlRadius}"
+                                        Padding="8" Margin="0,0,0,8" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="48"/>
+                                            <ColumnDefinition Width="72"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="▶" Style="{DynamicResource IconButton}"
+                                                VerticalAlignment="Top" Tag="{Binding}"
+                                                Click="OnEditPlaySection" ToolTip="Play from here"/>
+                                        <StackPanel Grid.Column="1" Margin="8,10,0,0" Orientation="Horizontal">
+                                            <TextBlock x:Name="StampText" Text="{Binding Stamp}" FontSize="12"
+                                                       Foreground="{DynamicResource MutedBrush}"/>
+                                            <Ellipse x:Name="EditedDot" Width="8" Height="8" Margin="6,3,0,0"
+                                                     Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"
+                                                     ToolTip="Edited"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="2" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                                 FontSize="14.5" TextWrapping="Wrap"
+                                                 AcceptsReturn="False" Padding="12,8"
+                                                 VerticalScrollBarVisibility="Disabled"/>
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                        <Setter TargetName="RowRoot" Property="Background"
+                                                Value="{DynamicResource AccentSoftBrush}"/>
+                                        <Setter TargetName="StampText" Property="Foreground"
+                                                Value="{DynamicResource AccentBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Edited}" Value="True">
+                                        <Setter TargetName="EditedDot" Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </Border>

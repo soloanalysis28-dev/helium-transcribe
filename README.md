@@ -7,7 +7,10 @@ By **Helium Systems**. Alpha 1 — built for confidence first, shipped when it e
 
 ## What Alpha 1 does
 
-- Rail interface (clean, slim sidebar): Transcribe / Library / Names / Settings.
+- Rail interface (clean, slim sidebar): Transcribe / Edit / Library / Names / Settings.
+- Edit tab: play any section from its timestamp (loop + 0.75×/1×/1.25× speed),
+  fix names/spellings in place — edits save instantly, persist across resume,
+  flow into export, and corrected names are learned into the Names dictionary.
 - Both official logos ship: **D** (side-profile balloon talking into a mic, default)
   and **A** (talking face). The user picks in Settings; the choice is remembered.
 - Drop or choose wav / mp3 / m4a / flac / ogg (and video with audio).
