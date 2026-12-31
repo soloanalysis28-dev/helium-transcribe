@@ -16,70 +16,78 @@
         <!-- Rail -->
         <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="0,18,0,10">
+                <StackPanel DockPanel.Dock="Top" Margin="0,16,0,8">
                     <ContentControl x:Name="LogoHost" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Helium" HorizontalAlignment="Center" FontWeight="SemiBold"
-                               Foreground="{DynamicResource InkBrush}" Margin="0,6,0,0"/>
-                    <TextBlock Text="Transcribe" HorizontalAlignment="Center" FontSize="11"
+                    <TextBlock Text="Helium" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="14" LineHeight="20"
+                               Foreground="{DynamicResource InkBrush}" Margin="0,8,0,0"/>
+                    <TextBlock Text="Transcribe" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
                                Foreground="{DynamicResource MutedBrush}"/>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="8,0,8,14">
-                    <Button x:Name="ThemeToggleButton" Content="☾" FontSize="17" Height="38"
-                            Margin="0,0,0,10" Click="OnThemeToggle"
+                <StackPanel DockPanel.Dock="Bottom" Margin="12,0,12,16">
+                    <Button x:Name="ThemeToggleButton" Content="☾" Style="{DynamicResource IconButton}"
+                            HorizontalAlignment="Center" Margin="0,0,0,12" Click="OnThemeToggle"
                             ToolTip="Switch dark / light theme"/>
-                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="10" Padding="6,8">
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="{StaticResource ControlRadius}" Padding="8,10">
                         <StackPanel>
-                            <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold"
+                            <TextBlock Text="Free" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="14" LineHeight="20"
                                        Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock Text="Alpha 1" HorizontalAlignment="Center" FontSize="11"
+                            <TextBlock Text="Alpha 1" HorizontalAlignment="Center" FontSize="11" LineHeight="16"
                                        Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
-                <StackPanel Margin="0,14,0,0">
+                <StackPanel Margin="0,16,0,0">
                     <Button x:Name="NavTranscribe" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Transcribe">
-                        <StackPanel><TextBlock Text="≋" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Transcribe" HorizontalAlignment="Center"/></StackPanel>
+                        <StackPanel><TextBlock Text="≋" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                               TextAlignment="Center" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Transcribe" FontSize="11" Height="16" LineHeight="16"
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                     </Button>
                     <Button x:Name="NavLibrary" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Library">
-                        <StackPanel><TextBlock Text="▤" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Library" HorizontalAlignment="Center"/></StackPanel>
+                        <StackPanel><TextBlock Text="▤" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                               TextAlignment="Center" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Library" FontSize="11" Height="16" LineHeight="16"
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                     </Button>
                     <Button x:Name="NavNames" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Names">
-                        <StackPanel><TextBlock Text="◉" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Names" HorizontalAlignment="Center"/></StackPanel>
+                        <StackPanel><TextBlock Text="◉" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                               TextAlignment="Center" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Names" FontSize="11" Height="16" LineHeight="16"
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                     </Button>
                     <Button x:Name="NavSettings" Style="{DynamicResource NavButton}" Click="OnNav" Tag="Settings">
-                        <StackPanel><TextBlock Text="⚙" FontSize="20" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Settings" HorizontalAlignment="Center"/></StackPanel>
+                        <StackPanel><TextBlock Text="⚙" FontSize="20" Width="24" Height="24" LineHeight="24"
+                                               TextAlignment="Center" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Settings" FontSize="11" Height="16" LineHeight="16"
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0"/></StackPanel>
                     </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- Centre -->
-        <Grid Grid.Column="1" Margin="26,22,18,22">
+        <Grid Grid.Column="1" Margin="32,24,24,24">
             <!-- Transcribe page -->
             <DockPanel x:Name="PageTranscribe">
                 <StackPanel DockPanel.Dock="Top">
                     <TextBlock x:Name="FileLabel" Text="Drop audio or video here"
-                               FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
+                               FontSize="20" LineHeight="28" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
                     <TextBlock x:Name="FileHint" Text="or click Choose file. Long recordings are done in sections — text appears as each section finishes."
-                               Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,14" TextWrapping="Wrap"/>
+                               Foreground="{DynamicResource MutedBrush}" FontSize="14" LineHeight="20" Margin="0,8,0,16" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal">
-                        <Button x:Name="ChooseButton" Content="Choose file" Click="OnChooseFile"/>
-                        <Button x:Name="StartButton" Content="Transcribe" Margin="10,0,0,0"
-                                Style="{DynamicResource PrimaryButton}" Click="OnStart" IsEnabled="False"/>
-                        <Button x:Name="CancelButton" Content="Stop" Margin="10,0,0,0"
-                                Click="OnCancel" Visibility="Collapsed"/>
+                        <Button x:Name="ChooseButton" Content="Choose file" Style="{DynamicResource ActionButton}" Click="OnChooseFile"/>
+                        <Button x:Name="StartButton" Content="Transcribe" Margin="12,0,0,0"
+                                Style="{DynamicResource PrimaryActionButton}" Click="OnStart" IsEnabled="False"/>
+                        <Button x:Name="CancelButton" Content="Stop" Margin="12,0,0,0"
+                                Style="{DynamicResource ActionButton}" Click="OnCancel" Visibility="Collapsed"/>
                     </StackPanel>
-                    <ProgressBar x:Name="Progress" Height="8" Margin="0,18,0,6" Minimum="0" Maximum="1"
+                    <ProgressBar x:Name="Progress" Height="8" Margin="0,16,0,8" Minimum="0" Maximum="1"
                                  Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource AccentSoftBrush}"
                                  BorderThickness="0"/>
-                    <TextBlock x:Name="ProgressLabel" Text="" Foreground="{DynamicResource MutedBrush}" FontSize="12.5"/>
+                    <TextBlock x:Name="ProgressLabel" Text="" Foreground="{DynamicResource MutedBrush}" FontSize="12.5" Height="20" LineHeight="20"/>
                 </StackPanel>
                 <Border Margin="0,16,0,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
-                        BorderThickness="1" CornerRadius="14" Padding="18,14">
+                        BorderThickness="1" CornerRadius="{StaticResource CardRadius}" Padding="20,16">
                     <ListBox x:Name="TranscriptList" Background="Transparent" BorderThickness="0"
                              Focusable="False" Padding="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -102,9 +110,9 @@
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,0,0,14">
+                                    <Grid Margin="0,0,0,16">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="64"/>
+                                            <ColumnDefinition Width="72"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0" Text="{Binding Stamp}" FontSize="12"
@@ -121,9 +129,9 @@
 
             <!-- Library page -->
             <DockPanel x:Name="PageLibrary" Visibility="Collapsed">
-                <TextBlock DockPanel.Dock="Top" Text="Library" FontSize="20" FontWeight="SemiBold"
+                <TextBlock DockPanel.Dock="Top" Text="Library" FontSize="20" LineHeight="28" FontWeight="SemiBold"
                            Foreground="{DynamicResource InkBrush}"/>
-                <TextBlock DockPanel.Dock="Top" Margin="0,4,0,14" Foreground="{DynamicResource MutedBrush}"
+                <TextBlock DockPanel.Dock="Top" Margin="0,8,0,16" FontSize="14" LineHeight="20" Foreground="{DynamicResource MutedBrush}"
                            Text="Finished and half-finished jobs live on this laptop. Reopen a file to resume it."/>
                 <ListBox x:Name="LibraryList" BorderBrush="{DynamicResource LineBrush}" Background="{DynamicResource SurfaceBrush}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
@@ -131,86 +139,85 @@
 
             <!-- Names page -->
             <DockPanel x:Name="PageNames" Visibility="Collapsed">
-                <TextBlock DockPanel.Dock="Top" Text="Names" FontSize="20" FontWeight="SemiBold"
+                <TextBlock DockPanel.Dock="Top" Text="Names" FontSize="20" LineHeight="28" FontWeight="SemiBold"
                            Foreground="{DynamicResource InkBrush}"/>
-                <TextBlock DockPanel.Dock="Top" Margin="0,4,0,14" Foreground="{DynamicResource MutedBrush}"
+                <TextBlock DockPanel.Dock="Top" Margin="0,8,0,16" FontSize="14" LineHeight="20" Foreground="{DynamicResource MutedBrush}"
                            TextWrapping="Wrap"
                            Text="One name or term per line — people, places, company words. The app listens for these spellings."/>
                 <Button DockPanel.Dock="Bottom" Content="Save names" HorizontalAlignment="Left"
-                        Margin="0,12,0,0" Style="{DynamicResource PrimaryButton}" Click="OnSaveNames"/>
-                <TextBox x:Name="NamesBox" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
-                         BorderBrush="{DynamicResource LineBrush}" Padding="12" FontSize="14"/>
+                        Margin="0,16,0,0" Style="{DynamicResource PrimaryActionButton}" Click="OnSaveNames"/>
+                <TextBox x:Name="NamesBox" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
             </DockPanel>
 
             <!-- Settings page -->
             <ScrollViewer x:Name="PageSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold"
+                    <TextBlock Text="Settings" FontSize="20" LineHeight="28" FontWeight="SemiBold"
                                Foreground="{DynamicResource InkBrush}"/>
-                    <TextBlock Text="Theme" FontWeight="SemiBold" Margin="0,20,0,4"
+                    <TextBlock Text="Theme" FontSize="14" LineHeight="20" FontWeight="SemiBold" Margin="0,24,0,4"
                                Foreground="{DynamicResource InkBrush}"/>
                     <TextBlock Text="Light is the Rail look. Dark is a calm studio for late work."
-                               Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12"/>
+                               Foreground="{DynamicResource MutedBrush}" FontSize="14" LineHeight="20" Margin="0,0,0,16"/>
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="ThemeRadioLight" Content="Light" GroupName="Theme"
                                      Checked="OnThemeChanged"/>
                         <RadioButton x:Name="ThemeRadioDark" Content="Dark" GroupName="Theme"
-                                     Margin="22,0,0,0" Checked="OnThemeChanged"/>
+                                     Margin="24,0,0,0" Checked="OnThemeChanged"/>
                     </StackPanel>
-                    <TextBlock Text="Logo" FontWeight="SemiBold" Margin="0,26,0,4"
+                    <TextBlock Text="Logo" FontSize="14" LineHeight="20" FontWeight="SemiBold" Margin="0,32,0,4"
                                Foreground="{DynamicResource InkBrush}"/>
                     <TextBlock Text="Both are official. Pick the one you like."
-                               Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12"/>
+                               Foreground="{DynamicResource MutedBrush}" FontSize="14" LineHeight="20" Margin="0,0,0,16"/>
                     <StackPanel Orientation="Horizontal">
                         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                                CornerRadius="14" Padding="18,14" Margin="0,0,14,0">
+                                CornerRadius="{StaticResource CardRadius}" Padding="20" Width="192" Height="176" Margin="0,0,16,0">
                             <StackPanel>
-                                <ContentControl x:Name="LogoPreviewD"/>
-                                <RadioButton x:Name="LogoRadioD" Content="D · Side profile" Margin="0,10,0,0"
+                                <ContentControl x:Name="LogoPreviewD" Height="88" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <RadioButton x:Name="LogoRadioD" Content="D · Side profile" Margin="0,12,0,0" HorizontalAlignment="Center"
                                              GroupName="Logo" Checked="OnLogoChanged"/>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                                CornerRadius="14" Padding="18,14">
+                                CornerRadius="{StaticResource CardRadius}" Padding="20" Width="192" Height="176">
                             <StackPanel>
-                                <ContentControl x:Name="LogoPreviewA"/>
-                                <RadioButton x:Name="LogoRadioA" Content="A · Talking face" Margin="0,10,0,0"
+                                <ContentControl x:Name="LogoPreviewA" Height="88" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <RadioButton x:Name="LogoRadioA" Content="A · Talking face" Margin="0,12,0,0" HorizontalAlignment="Center"
                                              GroupName="Logo" Checked="OnLogoChanged"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="About" FontWeight="SemiBold" Margin="0,26,0,4"
+                    <TextBlock Text="About" FontSize="14" LineHeight="20" FontWeight="SemiBold" Margin="0,32,0,4"
                                Foreground="{DynamicResource InkBrush}"/>
                     <TextBlock x:Name="AboutText" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
-                               LineHeight="20"/>
+                               LineHeight="20" FontSize="14"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
         <!-- Right panel -->
         <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0">
-            <StackPanel Margin="20,22">
-                <TextBlock Text="Model" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
-                <RadioButton x:Name="ModelFast" Margin="0,12,0,0" GroupName="Model" IsEnabled="False"
+            <StackPanel Margin="24">
+                <TextBlock Text="Model" FontSize="14" LineHeight="20" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
+                <RadioButton x:Name="ModelFast" Margin="0,8,0,0" MinHeight="36" GroupName="Model" IsEnabled="False"
                              Content="Fast — Pro (Alpha 2)"/>
-                <RadioButton x:Name="ModelBalanced" Margin="0,10,0,0" GroupName="Model" IsChecked="True"
+                <RadioButton x:Name="ModelBalanced" MinHeight="36" GroupName="Model" IsChecked="True"
                              Content="Balanced — built in"/>
-                <RadioButton x:Name="ModelWorld" Margin="0,10,0,0" GroupName="Model" IsEnabled="False"
+                <RadioButton x:Name="ModelWorld" MinHeight="36" GroupName="Model" IsEnabled="False"
                              Content="World languages — Pro"/>
-                <TextBlock x:Name="ModelNote" Margin="0,10,0,0" FontSize="12"
+                <TextBlock x:Name="ModelNote" Margin="0,8,0,0" FontSize="12.5" LineHeight="18"
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
 
-                <TextBlock Text="Export" FontWeight="SemiBold" Margin="0,28,0,10"
+                <TextBlock Text="Export" FontSize="14" LineHeight="20" FontWeight="SemiBold" Margin="0,32,0,12"
                            Foreground="{DynamicResource InkBrush}"/>
-                <Button Content="Word / Text (.txt)" Click="OnExportTxt" HorizontalAlignment="Stretch"/>
-                <Button Content="Subtitles (.srt)" Click="OnExportSrt" Margin="0,8,0,0" HorizontalAlignment="Stretch"/>
-                <Button Content="Copy text" Click="OnCopy" Margin="0,8,0,0" HorizontalAlignment="Stretch"/>
+                <Button Content="Word / Text (.txt)" Click="OnExportTxt" HorizontalAlignment="Stretch" MinWidth="0"/>
+                <Button Content="Subtitles (.srt)" Click="OnExportSrt" Margin="0,8,0,0" HorizontalAlignment="Stretch" MinWidth="0"/>
+                <Button Content="Copy text" Click="OnCopy" Margin="0,8,0,0" HorizontalAlignment="Stretch" MinWidth="0"/>
 
-                <Border Margin="0,30,0,0" Background="{DynamicResource AccentSoftBrush}" CornerRadius="12" Padding="14,12">
+                <Border Margin="0,32,0,0" Background="{DynamicResource AccentSoftBrush}" CornerRadius="{StaticResource CardRadius}" Padding="16">
                     <TextBlock Text="🔒 On this laptop only. Nothing uploaded, ever."
-                               Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" LineHeight="19"/>
+                               Foreground="{DynamicResource InkBrush}" TextWrapping="Wrap" FontSize="14" LineHeight="20"/>
                 </Border>
-                <TextBlock x:Name="StatusLabel" Margin="0,16,0,0" FontSize="12.5"
+                <TextBlock x:Name="StatusLabel" Margin="0,16,0,0" FontSize="12.5" LineHeight="18"
                            Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
