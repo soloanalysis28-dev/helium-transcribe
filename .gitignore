@@ -8,3 +8,5 @@ publish/
 *.onnx
 *.part
 models/
+# Generated from app.ico.b64 at build time
+src/HeliumTranscribe.App/Assets/app.ico

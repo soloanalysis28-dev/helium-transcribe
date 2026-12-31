@@ -8,6 +8,8 @@
     <RootNamespace>HeliumTranscribe.App</RootNamespace>
     <AssemblyName>HeliumTranscribe</AssemblyName>
     <Version>0.5.0-alpha.5</Version>
+    <!-- Taskbar/Explorer/Alt-Tab icon: Logo D, multi-size .ico (16-256). -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- Lets the project compile-check on non-Windows machines; the app itself runs on Windows 10+. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -30,4 +32,11 @@
     <None Include="Assets\logo-a.svg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Assets\logo-d.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- app.ico ships base64-encoded (push route is text-only); decoded
+       before build when missing. Regenerate: tools in repo history. -->
+  <ItemGroup><Resource Include="Assets\app.ico" /></ItemGroup>
+  <Target Name="DecodeAppIcon" BeforeTargets="PrepareForBuild"
+          Condition="!Exists('Assets\app.ico') And '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllBytes('Assets\app.ico',[Convert]::FromBase64String([IO.File]::ReadAllText('Assets\app.ico.b64')))&quot;" />
+  </Target>
 </Project>

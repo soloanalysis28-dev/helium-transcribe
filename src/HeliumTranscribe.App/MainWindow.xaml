@@ -1,7 +1,7 @@
 <Window x:Class="HeliumTranscribe.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Helium Transcribe" Width="1180" Height="760"
+        Title="Helium Transcribe" Icon="Assets/app.ico" Width="1180" Height="760"
         MinWidth="960" MinHeight="560" Background="{DynamicResource BackgroundBrush}"
         Foreground="{DynamicResource InkBrush}"
         FontFamily="Segoe UI" AllowDrop="True"

@@ -49,7 +49,7 @@ public sealed class UpdateService
     }
 
     public bool IsStaged(UpdateRelease release) =>
-        File.Exists(Path.Combine(StagingDir(release), "HeliumTranscribe.App.exe"));
+        File.Exists(Path.Combine(StagingDir(release), "HeliumTranscribe.exe"));
 
     /// <summary>Download + verify + extract. Progress is 0..1 of download.</summary>
     public async Task DownloadAsync(UpdateRelease release, IProgress<double> progress, CancellationToken ct)
@@ -143,7 +143,7 @@ public sealed class UpdateService
     {
         Directory.CreateDirectory(_updatesDir);
         var scriptPath = Path.Combine(_updatesDir, "apply-update.ps1");
-        var exe = Path.Combine(InstallDir, "HeliumTranscribe.App.exe");
+        var exe = Path.Combine(InstallDir, "HeliumTranscribe.exe");
         var backup = Path.Combine(_updatesDir, $"backup-{AppVersion.Version}");
         string Q(string s) => "'" + s.Replace("'", "''") + "'";
         var script = $$"""
