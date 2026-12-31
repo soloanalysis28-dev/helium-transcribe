@@ -140,6 +140,80 @@ public static class Motion
         element.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
+    // ===== Quirky micro-animations (Alpha 8, Halo: "create quirky
+    // animations in the side bar options just like the muse ones").
+    // Hover/select only, transform/opacity, 250-450 ms, springy
+    // BackEase overshoot, reduced-motion = instant/none. No loops:
+    // nothing moves while transcribing unless Halo pokes it.
+
+    private static TransformGroup Group(FrameworkElement element)
+    {
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        if (element.RenderTransform is TransformGroup existing) return existing;
+        var group = new TransformGroup();
+        group.Children.Add(new ScaleTransform(1, 1));
+        group.Children.Add(new RotateTransform(0));
+        group.Children.Add(new TranslateTransform(0, 0));
+        element.RenderTransform = group;
+        return group;
+    }
+
+    private static DoubleAnimationUsingKeyFrames Keys(params (double value, double ms, IEasingFunction? ease)[] keys)
+    {
+        var frames = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        foreach (var (value, ms, ease) in keys)
+            frames.KeyFrames.Add(new EasingDoubleKeyFrame(value,
+                KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms)))
+                { EasingFunction = ease });
+        return frames;
+    }
+
+    /// <summary>Playful wiggle: rotate -deg -> +deg -> 0 with a scale
+    /// bounce, BackEase overshoot. Nav icons, tile artwork.</summary>
+    public static void Wiggle(FrameworkElement element, double degrees = 6, double peak = 1.15)
+    {
+        if (!Enabled) return;
+        var group = Group(element);
+        var scale = (ScaleTransform)group.Children[0];
+        var rotate = (RotateTransform)group.Children[1];
+        var back = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.6 };
+        rotate.BeginAnimation(RotateTransform.AngleProperty, Keys(
+            (0, 0, null), (-degrees, 90, EaseOut), (degrees, 200, EaseInOut),
+            (-degrees / 2, 300, EaseInOut), (0, 420, back)));
+        var pop = Keys((1, 0, null), (peak, 140, EaseOut), (1, 420, back));
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, pop.Clone());
+    }
+
+    /// <summary>Selected pop with overshoot (scale + slight tilt).</summary>
+    public static void QuirkyPop(FrameworkElement element) => Wiggle(element, 4, 1.18);
+
+    /// <summary>Sun/moon spin-flip for the theme toggle.</summary>
+    public static void SpinFlip(FrameworkElement element)
+    {
+        if (!Enabled) return;
+        var group = Group(element);
+        var scale = (ScaleTransform)group.Children[0];
+        var rotate = (RotateTransform)group.Children[1];
+        rotate.BeginAnimation(RotateTransform.AngleProperty, Keys(
+            (0, 0, null), (360, 450, new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.4 })));
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, Keys(
+            (1, 0, null), (0.1, 200, EaseInOut), (1, 450, EaseOut)));
+    }
+
+    /// <summary>Logo balloon bob + sway on hover (one gentle cycle).</summary>
+    public static void Bob(FrameworkElement element)
+    {
+        if (!Enabled) return;
+        var group = Group(element);
+        var rotate = (RotateTransform)group.Children[1];
+        var move = (TranslateTransform)group.Children[2];
+        move.BeginAnimation(TranslateTransform.YProperty, Keys(
+            (0, 0, null), (-5, 160, EaseOut), (2, 320, EaseInOut), (0, 450, EaseOut)));
+        rotate.BeginAnimation(RotateTransform.AngleProperty, Keys(
+            (0, 0, null), (-4, 160, EaseOut), (3, 320, EaseInOut), (0, 450, EaseOut)));
+    }
+
     /// <summary>Crossfades a text swap: out, change, back in with a
     /// 4 px rise. Used for status lines so updates feel alive, not
     /// teleported.</summary>

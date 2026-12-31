@@ -21,7 +21,11 @@ shipped when it earns it.
   rapid EXPORT clicks reverse smoothly from the current height,
   expanded grid returns to exact Auto height (no clipping on
   resize). Motion helpers (Rotate/GlideY/FadeOut) fixed at the
-  root: base value = final state, so nothing snaps back.
+  root: base value = final state, so nothing snaps back. Plus
+  quirky sidebar micro-animations (Muse-style): nav icon wiggle
+  on hover / overshoot pop on select, theme sun-moon spin-flip,
+  logo balloon bob on hover, model artwork life (shoe tilt,
+  scales sway, globe turn) — hover/select only, no loops.
 - **Alpha 7** — **Manus trio complete + console motion.** Balanced
   (scales) and World (earth globe with continents) are Manus artwork
   used exactly as-is beside Halo's winged shoe. One motion system

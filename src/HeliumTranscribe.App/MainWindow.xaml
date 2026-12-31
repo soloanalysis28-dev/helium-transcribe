@@ -61,7 +61,7 @@
                 Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="0,16,0,8">
-                    <ContentControl x:Name="LogoHost" HorizontalAlignment="Center"/>
+                    <ContentControl x:Name="LogoHost" HorizontalAlignment="Center" MouseEnter="OnLogoHover" ToolTip="Helium Transcribe" ToolTipService.Placement="Right" ToolTipService.HorizontalOffset="10" ToolTipService.InitialShowDelay="250"/>
                     <TextBlock x:Name="RailWordmark" Text="Helium Transcribe" HorizontalAlignment="Center"
                                FontWeight="SemiBold" FontSize="14" LineHeight="20"
                                Foreground="{DynamicResource InkBrush}" Margin="0,8,0,0"

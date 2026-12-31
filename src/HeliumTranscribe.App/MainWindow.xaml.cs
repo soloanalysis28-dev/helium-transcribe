@@ -148,8 +148,11 @@ public partial class MainWindow : Window
         SetTheme(ThemeRadioDark.IsChecked == true ? ThemeChoice.Dark : ThemeChoice.Light);
     }
 
-    private void OnThemeToggle(object sender, RoutedEventArgs e) =>
+    private void OnThemeToggle(object sender, RoutedEventArgs e)
+    {
+        Motion.SpinFlip(ThemeToggleButton);
         SetTheme(_settings.Theme == ThemeChoice.Dark ? ThemeChoice.Light : ThemeChoice.Dark);
+    }
 
     private void SetTheme(ThemeChoice theme)
     {
@@ -262,6 +265,12 @@ public partial class MainWindow : Window
             _settingsStore.Save(_settings);
         }
         Motion.Pop((Button)sender);
+        switch (tag)
+        {
+            case "Fast": Motion.QuirkyPop(ShoeImage); break;
+            case "Balanced": Motion.QuirkyPop(ScalesImage); break;
+            default: Motion.QuirkyPop(GlobeImage); break;
+        }
         // Explanation crossfades out, swaps, rises back in (Alpha 7).
         if (!Motion.Enabled) { SyncModelUi(); return; }
         Motion.FadeOut(ModelExplainCard, TimeSpan.FromMilliseconds(110), () =>
@@ -636,7 +645,12 @@ public partial class MainWindow : Window
     private void OnNav(object sender, RoutedEventArgs e)
     {
         var page = (string)((FrameworkElement)sender).Tag;
-        if (page == _currentPage) { Motion.Pop((Button)sender, 1.03); return; }
+        if (page == _currentPage)
+        {
+            if (NavIcon((Button)sender) is { } same) Motion.QuirkyPop(same);
+            return;
+        }
+        if (NavIcon((Button)sender) is { } picked) Motion.QuirkyPop(picked);
         if (page != "Edit") StopPlayback(close: false);
         var outgoing = PageElement(_currentPage);
         var incoming = PageElement(page);
@@ -756,15 +770,30 @@ public partial class MainWindow : Window
         if (index < 0) return;
         Motion.GlideY(NavHoverMove, index * 60, Motion.Standard);
         Motion.FadeTo(NavHoverPill, 1, Motion.Fast);
+        if (NavIcon((Button)sender) is { } icon) Motion.Wiggle(icon);
     }
+
+    private static TextBlock? NavIcon(Button nav) =>
+        nav.Content is Grid grid
+            ? grid.Children.OfType<TextBlock>().FirstOrDefault()
+            : null;
 
     private void OnNavHoverLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
         Motion.FadeTo(NavHoverPill, 0, Motion.Standard);
 
     /// <summary>Model tiles share the rail language: label slides up
     /// on hover (lift + tooltip come from the button template/style).</summary>
-    private void OnTileHover(object sender, System.Windows.Input.MouseEventArgs e) =>
+    private void OnTileHover(object sender, System.Windows.Input.MouseEventArgs e)
+    {
         SlideTileLabel((Button)sender, -2);
+        // Artwork life: shoe tilts, scales sway, globe turns.
+        switch (((Button)sender).Name)
+        {
+            case "TileFast": Motion.Wiggle(ShoeImage, 5, 1.1); break;
+            case "TileBalanced": Motion.Wiggle(ScalesImage, 4, 1.08); break;
+            default: Motion.Wiggle(GlobeImage, 10, 1.08); break;
+        }
+    }
 
     private void OnTileHoverLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
         SlideTileLabel((Button)sender, 0);
@@ -786,6 +815,9 @@ public partial class MainWindow : Window
         move.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(move.Y, to, Motion.Fast) { EasingFunction = Motion.EaseOut });
     }
+
+    private void OnLogoHover(object sender, System.Windows.Input.MouseEventArgs e) =>
+        Motion.Bob(LogoHost);
 
     private void OnLogoChanged(object sender, RoutedEventArgs e)
     {
