@@ -128,7 +128,18 @@ public partial class MainWindow : Window
         _initializing = false;
         // Window-open entrance: whole app fades/rises in once (Alpha 7).
         Loaded += (_, _) => Motion.FadeSlideIn(RootGrid, dy: 12, duration: Motion.Slow);
+#if STORE_BUILD
+        // Microsoft Store build: Store handles updates, GitHub updater off.
+        CheckUpdateButton.Visibility = Visibility.Collapsed;
+        AutoUpdateOn.IsEnabled = false;
+        AutoUpdateOff.IsEnabled = false;
+        UpdateStatusText.Text = "Updates via Microsoft Store.";
+#else
         if (_settings.AutoCheckUpdates) _ = CheckForUpdateAsync(quiet: true);
+#endif
+        if (_settingsStore.LastLoadWarning is { } warning)
+            Loaded += (_, _) => ThemedDialog.Show(this, _settings.Theme,
+                "Settings restored", warning, "OK", "Close");
     }
 
     // ===== Theme (Halo, 2026-12-31): live swap, persisted, gentle crossfade =====

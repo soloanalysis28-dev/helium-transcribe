@@ -13,3 +13,6 @@ src/HeliumTranscribe.App/Assets/app.ico
 src/HeliumTranscribe.App/Assets/fast-shoe.png
 src/HeliumTranscribe.App/Assets/balanced-scales.png
 src/HeliumTranscribe.App/Assets/world-globe.png
+
+# Store logo PNGs ship as .b64 (text-only push), decoded in CI
+packaging/Assets/*.png

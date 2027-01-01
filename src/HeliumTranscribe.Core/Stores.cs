@@ -49,10 +49,71 @@ public sealed class AppSettings
 
 public sealed class SettingsStore
 {
+    private readonly string _dir;
     private readonly string _path;
-    public SettingsStore(string directory) => _path = Path.Combine(directory, "settings.json");
-    public AppSettings Load() => AtomicJson.Read<AppSettings>(_path) ?? new AppSettings();
-    public void Save(AppSettings settings) => AtomicJson.Write(_path, settings);
+    public SettingsStore(string directory)
+    {
+        _dir = directory;
+        _path = Path.Combine(directory, "settings.json");
+    }
+
+    /// <summary>Plain-words warning when settings were corrupt and had to be
+    /// restored from backup (or reset). Null when everything loaded clean.
+    /// Alpha 10 audit fix: never silently lose the Names list.</summary>
+    public string? LastLoadWarning { get; private set; }
+
+    private string BackupDir => Path.Combine(_dir, "backups");
+
+    public AppSettings Load()
+    {
+        if (!File.Exists(_path)) return new AppSettings();
+        var loaded = AtomicJson.Read<AppSettings>(_path);
+        if (loaded is not null) return loaded;
+        // Corrupt: keep the broken file for inspection, restore newest backup.
+        try
+        {
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            File.Copy(_path, Path.Combine(_dir, $"settings-corrupt-{stamp}.json"), overwrite: true);
+        }
+        catch (IOException) { }
+        if (Directory.Exists(BackupDir))
+        {
+            foreach (var backup in Directory.EnumerateFiles(BackupDir, "settings-*.json")
+                         .OrderByDescending(f => f))
+            {
+                var restored = AtomicJson.Read<AppSettings>(backup);
+                if (restored is not null)
+                {
+                    LastLoadWarning = "Your settings file was damaged, so Helium Transcribe " +
+                        "restored your last backup — your Names list and choices are back. " +
+                        "The damaged file was kept in the app data folder.";
+                    return restored;
+                }
+            }
+        }
+        LastLoadWarning = "Your settings file was damaged and no backup was found, so " +
+            "settings were reset. The damaged file was kept in the app data folder.";
+        return new AppSettings();
+    }
+
+    public void Save(AppSettings settings)
+    {
+        // Dated backup of the previous good settings before overwriting (keep 5).
+        try
+        {
+            if (File.Exists(_path) && AtomicJson.Read<AppSettings>(_path) is not null)
+            {
+                Directory.CreateDirectory(BackupDir);
+                var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                File.Copy(_path, Path.Combine(BackupDir, $"settings-{stamp}.json"), overwrite: true);
+                foreach (var old in Directory.EnumerateFiles(BackupDir, "settings-*.json")
+                             .OrderByDescending(f => f).Skip(5))
+                    File.Delete(old);
+            }
+        }
+        catch (IOException) { /* backup must never block saving */ }
+        AtomicJson.Write(_path, settings);
+    }
 }
 
 public sealed record JobInfo(

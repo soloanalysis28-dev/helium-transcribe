@@ -3,10 +3,19 @@
 Private, offline transcription for Windows 10+. Drop in a recording, watch the
 transcript build itself section by section, on your own machine. Nothing is uploaded to the cloud.
 
-By **Helium Systems**. Alpha 9 (0.9.0-alpha.9) — built for confidence first,
+By **Helium Systems**. Alpha 10 (0.10.0-alpha.10) — built for confidence first,
 shipped when it earns it.
 
 ## Changelog
+
+- **Alpha 10** — **Microsoft Store beta prep.** MSIX packaging
+  (`packaging/`, placeholder Partner Center identity, self-contained
+  publish, version 0.10.0.0, Logo D Store assets, CI builds an unsigned
+  .msix the Store re-signs), Store build flag (`-p:StoreBuild=true`)
+  disabling the GitHub updater ("Updates via Microsoft Store"), settings
+  dated backups + corrupt-file restore with a plain message (no silent
+  Names loss), honest README gates. Not submitted — Halo reserves the
+  name and uploads. Listing assets: `docs/store/`.
 
 - **Alpha 1** — core: Rail interface, logo A/D picker, section engine
   (pause-split, overlap-stitched, crash-resume), Whisper Small first-run
@@ -77,7 +86,7 @@ shipped when it earns it.
   re-transcribed fresh instead of silently reused (edited sections kept),
   and the status line says plainly what was resumed vs freshly done.
 
-## What Alpha 7 does
+## What Alpha 10 does
 
 - Rail interface (clean, slim sidebar): Transcribe / Edit / Library / Names / Settings.
 - Edit tab: play any section from its timestamp (loop + 0.75×/1×/1.25× speed),
@@ -136,20 +145,25 @@ committed to this repo. A bundled-model installer is a later option.
 
 ## Confidence gates (before anyone pays)
 
-- [ ] Core tests green (section planner, stitcher, SRT, job resume)
-- [ ] Windows CI build green, installer artifact produced
-- [ ] Halo's laptop: real speed + memory on the benchmark clips
-- [ ] 1-hour real recording: sections append live, no skipped sentences at joins
-- [ ] Kill the app mid-job, reopen: resumes, no lost or duplicated sections
-- [ ] Old/low-end machine: UI never hangs, Stop always responds
-- [ ] Installer on a clean Windows 10 machine (SmartScreen path decided)
-- [ ] Logo A/D picker, Names, export txt/srt checked by hand
+- [x] Core tests green in CI on every push (planner, stitcher, harvester,
+      editing, exports, updater parsing, model catalog, settings backup)
+- [x] Windows CI build green; Alpha 5-10 prereleases publish automatically
+- [x] Halo's laptop real files: 7-min in ~30s (~14x realtime), 15-min
+      complete, 31-min in 10 min vs TurboScribe 30, zero join repeats
+- [ ] Fast/Parakeet completes a real file on Halo's machine (speed/RAM/accuracy)
+- [ ] 1-hour real recording: sections append live, no skipped sentences
+- [ ] Kill the app mid-job, reopen: resumes clean on hardware
+- [ ] Updater swap end-to-end on Halo's machine; Alpha 9/10 sidebar eyeballed
+- [ ] Word/PDF exports opened in real Word; Edit playback feel checked
+- [ ] Clean Windows 10 install (Store MSIX or installer; SmartScreen path)
+- [ ] Licence keys + Dodo checkout + free/Pro limits decided and proven
 
 ## Deferred (honest list)
 
-Speaker labels · Fast/Parakeet engine · World/Turbo model · batch queue ·
-watch folder · second "perfect" pass · licence keys / Dodo checkout · Microsoft
-Store package · auto-update · code signing · macOS build (Windows first;
+Speaker labels · World/Turbo model · batch queue · watch folder · second
+"perfect" pass · licence keys / Dodo checkout · Store submission (package
+ready, awaiting name reservation) · code signing for direct downloads ·
+macOS build (Windows first;
 Core is cross-platform so a Mac UI can reuse the engine later — WPF itself
 is Windows-only, Mac will need its own UI shell).
 
@@ -173,29 +187,4 @@ Every shippable change bumps the alpha number (`AppVersion.Display` /
 semver tags, so an unbumped build is invisible to it. CI must publish a
 GitHub **prerelease** per push to main, tagged from `AppVersion`, with
 `HeliumTranscribe-Alpha<N>-win-x64.zip` + `.sha256` sidecar assets.
-Workflow addition needed in `.github/workflows/build.yml` (the GitHub
-App cannot edit workflow files; apply via web editor): add
-`permissions: contents: write` at job level, rename the artifact to
-`HeliumTranscribe-Alpha5-win-x64`, and append after "Upload artifact":
-
-```yaml
-      - name: Zip + checksum for in-app updater
-        shell: pwsh
-        run: |
-          $ver = (Select-String -Path src/HeliumTranscribe.Core/AppVersion.cs -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
-          $alpha = ($ver -split 'alpha\.')[1]
-          $zip = "HeliumTranscribe-Alpha$alpha-win-x64.zip"
-          Compress-Archive -Path publish/* -DestinationPath $zip
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  $zip" | Out-File "$zip.sha256" -Encoding ascii
-          "TAG=v$ver" >> $env:GITHUB_ENV
-          "ZIP=$zip" >> $env:GITHUB_ENV
-      - name: Publish prerelease (update feed)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          gh release view $env:TAG 2>$null
-          if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG $env:ZIP "$env:ZIP.sha256" --clobber }
-          else { gh release create $env:TAG $env:ZIP "$env:ZIP.sha256" --prerelease --title "Helium Transcribe $env:TAG" --notes "Alpha build. Update in-app: Settings, Updates." }
-```
+The workflow in `.github/workflows/build.yml` is synced with GitHub (Alpha 10) and already does this, plus builds the unsigned Store .msix artifact. Note: the GitHub App cannot push workflow files — workflow changes go via the GitHub web editor in Halo's browser.

@@ -178,6 +178,22 @@ public class StoreTests : IDisposable
     }
 
     [Fact]
+    public void Settings_CorruptFile_RestoresBackupWithWarning()
+    {
+        var store = new SettingsStore(_dir);
+        var settings = store.Load();
+        settings.Names.Add("Melchizedek");
+        store.Save(settings);
+        store.Save(settings); // second save backs up the good file
+        File.WriteAllText(Path.Combine(_dir, "settings.json"), "{not json!!");
+        var recovered = new SettingsStore(_dir);
+        var loaded = recovered.Load();
+        Assert.Contains("Melchizedek", loaded.Names);
+        Assert.NotNull(recovered.LastLoadWarning);
+        Assert.Contains("restored your last backup", recovered.LastLoadWarning);
+    }
+
+    [Fact]
     public void Settings_DefaultThemeIsLight_AndPersists()
     {
         var store = new SettingsStore(_dir);
